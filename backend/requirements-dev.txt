@@ -1,0 +1,7 @@
+# Only for running the tests (tests/run_all_tests.py), not for using the app:
+#   .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+# Tests of the Mithi voice also need backend\requirements-tts.txt, and tests of
+# Japanese, Korean and Chinese pages their Tesseract data (README, "OCR").
+-c requirements-tested.txt
+httpx>=0.27     # the test client
+psutil>=5.9     # looks for programs left running

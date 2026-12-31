@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "MangaVerse Capture",
+  "version": "1.4.3",
+  "description": "Send the chapter you are reading to your own MangaVerse AI app on this computer. User-initiated; reads no passwords, cookies or browsing data.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "Capture this chapter for MangaVerse",
+    "default_popup": "popup.html"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

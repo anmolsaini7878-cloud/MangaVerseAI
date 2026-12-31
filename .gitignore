@@ -1,0 +1,68 @@
+# Dependencies / environments
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.vite/
+
+# Local user data — NEVER commit (library, progress, notes, DPAPI secrets)
+uploads/
+data/
+backups/
+logs/
+*.log
+
+# Large local TTS model weights (downloaded on demand)
+models/
+
+# Build output and local build diagnostics
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+frontend/*.txt
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.backup
+
+# Local settings of coding tools (may hold machine-specific paths)
+.claude/
+
+# Output of the browser tests
+_dev_scripts/
+
+# Project-local Tesseract language data lives under models/ (ignored above).
+
+# Local databases, keys and private notes that may appear next to the code
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+secrets.json
+
+# Pages, text and answers taken from real chapters: other people's work and
+# private reading. The tests that use them are skipped without them.
+test_samples/
+tests/fixtures/private_*
+tests/fixtures/live_20261219/
+tests/fixtures/naver_webtoon_page_text*.json
+tests/fixtures/real_answers_*.json
+tests/fixtures/visual_truth_*.json
+
+# Machine-specific files of editors and tools
+.vscode/
+.idea/
+.pytest_cache/
+coverage/
+*.tmp
+
+# A library can only get here by hand; it must never be committed
+library/
+library-*/
+installation.json

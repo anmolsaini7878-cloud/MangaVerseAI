@@ -1,0 +1,11 @@
+# Never convert line endings in binary files
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.cbz binary
+*.zip binary
+*.traineddata binary
+*.onnx binary

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MangaVerse Capture</title>
+<style>
+  body { width: 360px; margin: 0; padding: 12px; font: 13px system-ui, sans-serif; background: #111827; color: #e5e7eb; }
+  h1 { font-size: 15px; margin: 0 0 8px; color: #fcd34d; }
+  h2 { font-size: 13px; margin: 12px 0 6px; color: #fde68a; }
+  label { display: block; margin: 6px 0 2px; color: #d1d5db; }
+  input { width: 100%; box-sizing: border-box; padding: 5px 6px; border-radius: 4px; border: 1px solid #4b5563; background: #1f2937; color: #f9fafb; }
+  button { margin-top: 8px; padding: 6px 10px; border-radius: 4px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; border: 1px solid #6b7280; color: #e5e7eb; }
+  button:disabled { opacity: .5; cursor: default; }
+  .msg { margin-top: 8px; white-space: pre-wrap; }
+  .err { color: #fca5a5; } .ok { color: #86efac; } .warn { color: #fcd34d; }
+  .muted { color: #9ca3af; font-size: 12px; }
+  .hidden { display: none; }
+  .thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 6px; }
+  select { width: 100%; padding: 4px; border-radius: 4px; background: #1f2937; color: #f9fafb; border: 1px solid #4b5563; }
+  button.big { width: 100%; padding: 10px; font-size: 14px; font-weight: 600; background: #7c3aed; }
+  .bar { height: 6px; background: #374151; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  #progressFill { height: 100%; width: 0; background: #a78bfa; transition: width .2s; }
+  .report b.compatible, .report b.complete { color: #86efac; } .report b.partially_compatible, .report b.incomplete, .report b.possibly_incomplete { color: #fcd34d; } .report b.restricted { color: #fca5a5; }
+  .report { margin-top: 6px; font-size: 12px; background: #1f2937; border-radius: 4px; padding: 6px; white-space: pre-wrap; }
+  details { margin-top: 14px; } summary { cursor: pointer; }
+  .thumbs img { width: 100%; height: 52px; object-fit: cover; border-radius: 2px; }
+</style>
+</head>
+<body>
+  <h1>📘 MangaVerse Capture</h1>
+  <div id="version" class="muted"></div>
+  <button id="updateBtn" class="hidden">Update now</button>
+  <div id="serverOld" class="warn hidden"></div>
+
+  <section id="connect">
+    <h2>1. Connect to your app</h2>
+    <label for="app">App address</label>
+    <input id="app" value="http://127.0.0.1:8000" autocomplete="off" spellcheck="false">
+    <label for="token">Pairing code (MangaVerse → Settings → Browser extension)</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false">
+    <button id="connectBtn">Connect</button>
+    <button id="forgetBtn" class="secondary hidden">Disconnect</button>
+    <div id="connectMsg" class="msg"></div>
+  </section>
+
+  <section id="capture" class="hidden">
+    <h2>2. ✨ Capture Entire Chapter</h2>
+    <p class="muted">Open the chapter (manga, manhwa, manhua, webtoon, comic, novel), then press the button. The chapter's text and the pictures themselves are sent, in page order, to <b>Magic Copy-Paste</b> in your app. Menus, comments, ads and recommendations are left out. You can close this window: the capture continues.</p>
+    <label for="scrollMode">Lazy-loaded pictures</label>
+    <select id="scrollMode">
+      <option value="auto">Scroll through the page only if pictures still need to load (recommended)</option>
+      <option value="always">Always scroll through the whole page first</option>
+      <option value="never">Do not scroll (capture only what has loaded)</option>
+    </select>
+    <label class="muted"><input id="continueLast" type="checkbox" style="width:auto"> Add to the chapter I captured last (the next page of a multi-page chapter)</label>
+    <p class="muted">Tip: open this window from the MangaVerse icon in Chrome's toolbar while the chapter tab is in front. That lets the extension copy, from the screen, pictures the website refuses to hand over.</p>
+    <button id="chapterBtn" class="big">Capture Entire Chapter</button>
+    <button id="stopBtn" class="secondary hidden">Stop</button>
+    <div id="progress" class="hidden"><div class="bar"><div id="progressFill"></div></div></div>
+    <div id="chapterMsg" class="msg"></div>
+    <div id="chapterReport" class="report hidden"></div>
+    <div id="compat" class="report hidden"></div>
+    <button id="retryBtn" class="hidden">Retry missing images</button>
+    <button id="openBtn" class="hidden">Open in MangaVerse</button>
+    <button id="allowChapterBtn" class="secondary hidden">Allow the image site(s) &amp; add the missing pictures</button>
+    <button id="resumeBtn" class="secondary hidden">Resume</button>
+
+    <details>
+      <summary class="muted">Other ways</summary>
+      <h2>Pictures only → Library (manga reader)</h2>
+      <p class="muted">Scroll through the whole chapter first so every page has loaded. Only images this tab already shows are used.</p>
+      <button id="findBtn">Find page images</button>
+      <div id="findMsg" class="msg"></div>
+      <div id="sendBox" class="hidden">
+        <label for="title">Title</label>
+        <input id="title" maxlength="120">
+        <button id="sendBtn">Send to MangaVerse</button>
+        <button id="allowBtn" class="secondary hidden">Allow image site &amp; retry</button>
+        <div id="thumbs" class="thumbs"></div>
+        <div id="sendMsg" class="msg"></div>
+      </div>
+      <h2>Novel chapter (text) → Books</h2>
+      <p class="muted">Sends the chapter text this tab shows (headings and paragraphs) to the Books Reader.</p>
+      <button id="textBtn">Capture chapter text</button>
+      <div id="textMsg" class="msg"></div>
+    </details>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

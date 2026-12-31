@@ -1,0 +1,25 @@
+# MangaVerse AI backend dependencies (Python 3.11).
+# NOTE: PyMuPDF is intentionally NOT required (Windows Application Control blocks
+# its native `_mupdf.pyd`). PDF parsing uses pypdf; real page rasterization uses
+# pypdfium2 (Google PDFium, local DLL, no network). Pillow handles images and
+# OCR uses the LOCAL Tesseract 5.x binary via pytesseract (no cloud).
+-c requirements-tested.txt
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+pypdf>=4.0
+pypdfium2>=4.0
+pillow>=10.0
+pytesseract>=0.3.10
+numpy>=1.26           # page analysis and the voice service; the app does not start without it
+tzdata>=2024.1        # Windows has no time zone list of its own (Google counts free requests by Pacific time)
+markdown-it-py>=3.0   # Markdown books (pure Python, MIT); every other book format uses only the standard library
+misaki>=0.9           # only its English word list (Apache-2.0): names and mixed Hindi/English are recognised with it, for every voice
+
+# OPTIONAL: Google Gemini vision (free-tier) for AI story understanding.
+# The app runs fully without it. When absent, AI features honestly report
+# "unavailable" and OCR/narration/reading keep working. API keys are entered in
+# Settings and stored with Windows DPAPI; they are never committed to the repo.
+google-genai>=1.0
+
+# Tesseract language data (eng, hin) is installed on the machine, NOT pip-installed.

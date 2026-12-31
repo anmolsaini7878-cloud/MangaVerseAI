@@ -1,0 +1,18 @@
+# OPTIONAL: local offline voice (Mithi v2 Flash) through ONNX Runtime.
+# Not needed for reading, OCR, browser narration or Gemini.
+# Licence note: phonemizer-fork is GPL-3.0 and espeakng-loader ships espeak-ng
+# (GPL-3.0). Installing them is your choice; they are not bundled with
+# MangaVerseAI. Model files (~hundreds of MB) are downloaded separately from
+# Settings, with your confirmation.
+-c requirements-tested.txt
+onnxruntime>=1.18
+numpy>=1.26
+sentencepiece>=0.2
+soundfile>=0.12
+# (not "misaki[en]": that also brings PyTorch, several hundred MB nobody uses here)
+misaki>=0.9
+spacy>=3.7
+requests>=2.31      # the model download in Settings
+espeakng-loader>=0.2.4
+phonemizer-fork>=3.3
+num2words>=0.5

@@ -1,0 +1,35 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#0b0a12" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>MangaVerse AI</title>
+  </head>
+  <body>
+    <div id="root">
+      <!-- Opening screen: three manga panels fill in while the app loads. React replaces it. -->
+      <style>
+        body{margin:0;background:#0b0a12}
+        .mv-splash{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#fff;font:600 30px/1 Bahnschrift,"Segoe UI",system-ui,sans-serif}
+        .mv-splash b{color:#f0604a}
+        .mv-splash path{animation:mv-splash 1.8s cubic-bezier(.2,.8,.2,1) infinite both}
+        @keyframes mv-splash{0%{opacity:0;transform:translateY(6px)}30%,75%{opacity:1;transform:none}100%{opacity:0}}
+        @media (prefers-reduced-motion:reduce){.mv-splash path{animation:none}}
+      </style>
+      <div class="mv-splash" role="status" aria-label="Opening MangaVerse AI">
+        <svg width="75" height="90" viewBox="0 0 60 72" aria-hidden="true">
+          <path d="M6 6h48v18L6 31z" fill="#b9b4c9"/>
+          <path d="M6 36l22-3.2V66H6z" fill="#e0412d" style="animation-delay:.22s"/>
+          <path d="M33 32l21-3v37H33z" fill="#6f6985" style="animation-delay:.44s"/>
+        </svg>
+        <span>MangaVerse<b>AI</b></span>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
