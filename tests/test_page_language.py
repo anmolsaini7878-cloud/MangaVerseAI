@@ -440,6 +440,9 @@ class BasicInstall(unittest.TestCase):
     Magic Copy-Paste never reads out the wrong letters of another writing (31 Dec)."""
 
     def setUp(self):
+        missing = {"eng", "hin"} - set(ocr.available_languages())  # asked before it is replaced below
+        if missing:
+            self.skipTest(f"Tesseract, or its data for {', '.join(sorted(missing))}, is not installed")
         self.c = TestClient(mm.app)
         for where in ("backend.ocr.available_languages", "backend.ocr_service.available_languages"):
             p = mock.patch(where, lambda: ("eng", "hin", "osd"))
@@ -455,7 +458,6 @@ class BasicInstall(unittest.TestCase):
         sid, ids = Magic.capture(self, page(lang, lang, lang, lang))
         return sid, ids[0]
 
-    @_testenv.needs_tesseract("eng", "hin")
     def test_writing_that_cannot_be_read_is_never_spoken(self):
         for lang in ("ja", "ko", "zh-Hans", "zh-Hant"):
             with self.subTest(lang):
@@ -470,7 +472,6 @@ class BasicInstall(unittest.TestCase):
                 self.assertEqual(mp._picture_job(sid, mp.load(sid), mp._block(mp.load(sid), bid), "en", "natural", "auto")["text"], "",
                                  "Gemini is not told wrong letters either")
 
-    @_testenv.needs_tesseract("eng", "hin")
     def test_english_and_hindi_are_read_as_before(self):
         for lang, part in (("en", "help right now"), ("hi", "मदद")):
             with self.subTest(lang):
@@ -480,8 +481,9 @@ class BasicInstall(unittest.TestCase):
                 self.assertNotIn("unsure", got)
                 self.assertTrue(mp.narrate_image(sid, bid, lang, False, ocr_lang="auto")["ok"])
 
-    @_testenv.needs_tesseract("eng", "hin")
     def test_a_short_word_that_is_read_surely_is_kept(self):
+        if not (F / "arialbd.ttf").is_file():
+            self.skipTest("the font arialbd.ttf is not on this machine")
         im = Image.new("RGB", (700, 1000), "white")
         ImageDraw.Draw(im).text((40, 160), "NO", font=ImageFont.truetype(str(F / "arialbd.ttf"), 64), fill="black")
         sid, ids = Magic.capture(self, im)
@@ -489,7 +491,6 @@ class BasicInstall(unittest.TestCase):
         self.assertEqual(got["text"].strip(), "NO")
         self.assertTrue(mp.narrate_image(sid, ids[0], "en", False, ocr_lang="auto")["ok"])
 
-    @_testenv.needs_tesseract("eng", "hin")
     def test_spanish_is_not_spoken_as_english(self):
         # Capitals without accents: the English model is sure of every letter.
         plain = ["QUE ESTA PASANDO AQUI", "NO ME LO PUEDO CREER", "LA PUERTA ESTABA ABIERTA", "TENGO QUE IR CON ELLA"]
@@ -498,7 +499,6 @@ class BasicInstall(unittest.TestCase):
         self.assertEqual(mp.image_ocr(sid, bid, "auto")["language"]["languages"], ["es"])
         self.assertEqual(mp.narrate_image(sid, bid, "en", False, ocr_lang="auto")["reason"], "translation_required")
 
-    @_testenv.needs_tesseract("eng", "hin")
     def test_looked_at_again_when_the_data_was_added(self):
         sid, bid = self.capture("ja")
         mp.image_ocr(sid, bid, "auto")
