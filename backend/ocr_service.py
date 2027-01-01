@@ -363,9 +363,9 @@ def cjk_bubble_boxes(words: list[OcrWord], line_boxes: bool = False) -> list[dic
     which way a group is written (28 Dec: a bubble of several short columns was
     read across, line by line; on 8 real pages 57 of 113 dialogue lines came
     out whole, of 88 Tesseract had read)."""
-    if line_boxes:
-        from . import line_groups
+    from . import line_groups
 
+    if line_boxes:
         return line_groups.bubbles(words) or None
     ws = [w for w in words if w.text.strip() and w.width > 0 and w.height > 0]
     if not ws:
@@ -460,7 +460,7 @@ def cjk_bubble_boxes(words: list[OcrWord], line_boxes: bool = False) -> list[dic
                         ln.append(w); break
                 else:
                     lines.append([w])
-            text = "".join("".join(w.text for w in sorted(ln, key=lambda w: w.left)) for ln in lines)
+            text = line_groups.join_lines(["".join(w.text for w in sorted(ln, key=lambda w: w.left)) for ln in lines])
         boxes.append({"l": l, "t": t, "r": r, "b": b, "text": text,
                       "vertical": is_vertical,
                       "confidence": sum(w.confidence for w in g) / len(g), "glyph": glyph(g)})

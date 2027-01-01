@@ -37,8 +37,12 @@ Official data of the Tesseract project, Apache-2.0. `best` = github.com/tesserac
 | `devanagari_print.txt` | loay/pg-ocr-devanagari-v1, `vocab.json` | `a279f8dfb37f` | Apache-2.0 | `b0ed824adca4d34b6a0dcd3f9454b4b5281fcf15e7d9d167b7e90c3cd2805bbb` |
 
 The `.txt` files are the character lists taken out of the named file. The licences are as the authors state them on their pages. **The two manga models were tuned by their author on the Manga109-s
-research dataset: check that dataset's terms before commercial use, or before passing the files on.** For the Korean and the Hindi print reader the authors do not list their training data. That is why these files are not
+research dataset: its terms are below.** For the Korean and the Hindi print reader the authors do not list their training data. That is why these files are not
 bundled: every user gets them from the author.
+
+Manga109-s: its publisher (HAL Lab, University of Tokyo) allows machine learning with it and the use of the results, also commercially; whoever publishes a
+trained model must name the dataset, and its pictures must not be passed on or sold ([terms](https://huggingface.co/datasets/hal-utokyo/Manga109-s), read on 1 January 2027).
+The terms do not say expressly whether the model files may be passed on by others, so this program does not do it. Before a commercial use, read them yourself; this is no legal advice.
 
 ## Offline voice Mithi v2 Flash (`models/mithi-v2-flash*/`, 440 MB)
 

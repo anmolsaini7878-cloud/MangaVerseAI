@@ -50,7 +50,7 @@ window.fetch = async (u, o) => { const url = String(u?.url ?? u);
     return new Response(JSON.stringify({ audio_url: id, cached: false, generation_ms: seconds * v.rtf * 1000, duration_seconds: seconds }), { headers: { "Content-Type": "application/json" } });
   } finally { free(); } };
 const A = window.Audio; window.Audio = function (src) { const k = [...v.clips.keys()].find((x) => String(src).endsWith(x)); const c = k && v.clips.get(k); const a = new A(c ? c.src : src);
-  if (c) { let row = null; a.addEventListener("playing", () => { if (!row) v.played.push(row = { text: c.text, page: c.page, a: performance.now(), z: 0 }); }); a.addEventListener("ended", () => { row.z = performance.now(); }); }
+  if (c) { v.now = a; let row = null; a.addEventListener("playing", () => { if (!row) v.played.push(row = { text: c.text, page: c.page, a: performance.now(), z: 0 }); }); a.addEventListener("ended", () => { row.z = performance.now(); }); }
   return a; }; window.Audio.prototype = A.prototype; })();` });
 const text = (sel = "body") => b.evaluate(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ""`);
 const click = (id) => b.evaluate(`(() => { const e = document.querySelector('[data-testid="${id}"]'); if (!e || e.disabled) return false; e.click(); return true; })()`);
@@ -78,6 +78,9 @@ async function listen(name, t0, expected, numberOf, o = {}) {
     if (last >= expected.at(-1) && quiet > 12) break;
     await sleep(100);
   }
+  // Not finished in time: say what the app shows and what the browser does with the sound (1 Jan: one such stop, never explained).
+  if (last < expected.at(-1) || !quiet) console.log(`INFO ${name} did not finish: ` + await b.evaluate(`(() => { const a = window.__voice.now, p = window.__voice.played.at(-1); return JSON.stringify({ sound: a && { at: a.currentTime, of: a.duration, paused: a.paused, ended: a.ended, ready: a.readyState, error: a.error?.message }, playing_for_s: p && !p.z ? Math.round((performance.now() - p.a) / 1000) : 0, hidden: document.hidden,
+    said: [...document.querySelectorAll('[role=alert],[role=status],[data-testid*=error]')].map((e) => e.innerText.trim()).filter(Boolean).slice(0, 6), retry: [...document.querySelectorAll("button")].map((x) => x.innerText.trim()).filter((t) => /retry|try again|play|resume/i.test(t)).slice(0, 6) }); })()`));
   await sleep(300);
   const p = await played(); const q = await asked();
   const heard = numberOf(p).filter((x, i, l) => x && x !== l[i - 1]);

@@ -30,6 +30,10 @@ public-domain works. The app does not remove DRM and does not bypass logins or p
 
 - **Manga library** — import PDF, CBZ, ZIP, JPG, PNG, WebP (drag-and-drop + file picker); drag-and-drop upload with progress; file validation + size limits; safe local storage (UUID names, no path traversal); cover generation; chapter organization; delete with confirmation.
 - **Reader** — single-page, double-page, and vertical scrolling modes; next/prev + page jump; zoom + fit-to-screen; fullscreen; keyboard navigation; reading-direction (LTR/RTL); reading-progress autosave and resume-from-last-page; sharp page rendering; lazy page loading (not everything in memory).
+- **Story Mode** — the book is told page by page, by itself (Auto: the page turns when its narration has really ended) or by hand; pause, resume, stop, speed, sleep timer, fullscreen in which the spoken part stays in view, exact resume. With your own Gemini key it tells the pictures; without one it reads the recognised text.
+- **Magic Copy-Paste** — paste pictures or text, or capture a chapter from a page you have open with the browser extension (`extension/`, Chrome or Edge, loaded by hand); the app puts the parts in order, reads them on this computer and plays them. Chapters of one series are kept together.
+- **Order and direction** — the reading direction (right to left, left to right, long strips) and the order of panels and bubbles are found from the page itself; your own choice always wins.
+- **Phones and tablets** — the same library on your own Wi-Fi after pairing with a PIN (off by default).
 - **OCR engine** — OCR on this computer (English, Hindi, Japanese, Korean, Chinese, Spanish; the first start fetches the data for all of them); OCR confidence scores; word-level bounding boxes; OCR progress; text selection; OCR correction interface; per-page reprocessing; cached extracted text. Honest errors when a language pack is missing.
 - **Translation Studio** — side-by-side original/translated dialogue; source/target language selectors; editable translation; copy; per-page translation; translation history. Translation uses Google Gemini with your own key; without one it says "unavailable" and never makes a translation up.
 - **AI story understanding** — Manga Intelligence workspace: chapter summaries, character notes, story timeline, important events, conversation-based Q&A with source page references. Optional **Google Gemini** vision provider (free tier, opt-in, consent-gated); when none is configured it clearly shows "unavailable"; never fabricates story details, dialogue, or speaker identities; chapter context preserved per manga.
@@ -251,7 +255,6 @@ inside the `uploads` folder of your data folder; no outside writes; no user data
 - Scanned pages: no pypdf text → OCR embedded image (server) and/or PDF.js
   render → `/api/ocr`. **No cloud OCR.**
 - **Honesty:** a language whose data is missing is never read with another one's letters; the app says what is missing.
-  real Hindi test page produces Hindi-script output (see `tests/test_ocr.py`).
   OCR accuracy on real-world scans is **not** guaranteed; results are shown
   exactly and marked `source: ocr`. **No text is invented.**
 
@@ -264,6 +267,7 @@ Voice engines (Settings → Voice Engines shows each one's cost, licence and rea
 | Engine | Cost | Runs | Hindi |
 |---|---|---|---|
 | Device voices (browser SpeechSynthesis) | Free | On the listening device | If the device has a Hindi voice |
+| The natural "Online" voices of Microsoft Edge (open the app in Edge) | Free | At Microsoft: the spoken text is sent there by Edge | Yes |
 | Mithi v2 Flash (Apache-2.0) | Free, offline | On this computer (streamed to phones in LAN mode) | Yes |
 | Piper / Kokoro | Optional, not bundled | — | See `docs/TTS_PROVIDERS.md` (some voices are non-commercial) |
 
@@ -348,6 +352,10 @@ cd frontend; npm test; npm run type-check; npm run build
 
 Some tests read real chapters that are not part of the public source; without them they
 are reported as skipped. The browser suites need Chrome: `.\.venv\Scripts\python.exe tests\e2e_run_all.py`.
+
+**On other computers than its author's:** GitHub runs the app on new, empty Windows machines whenever the installation changes (workflow "clean install"): first start without
+Python, Node.js and Tesseract; every OCR language; an update from 2.0.0 with a person's data; a speech recogniser that writes down what the offline voice says; and the
+browser suites. Google is a stand-in there, because no key is used.
 
 - Python imports (no PyMuPDF), pypdf extraction on a real PDF, metadata, page
   count, page-wise text, invalid-PDF rejection, embedded-image extraction,

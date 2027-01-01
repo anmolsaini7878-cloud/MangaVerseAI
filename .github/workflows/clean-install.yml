@@ -1,15 +1,17 @@
-# A new person's first start on a fresh Windows without Tesseract: only the launcher, then
-# every OCR language and the offline voice for real. About 650 MB are fetched from the
-# publishers, so it runs only when the installation itself changed, or by hand. No secrets.
+# The app on computers that are not its author's. Every job is a new, empty Windows; about 650 MB are
+# fetched from the publishers, so this runs only when the installation or these checks changed, or by hand. No secrets, no keys.
 name: clean install
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["RUN_MANGAVERSE.ps1", "START_MANGAVERSE.cmd", "backend/parts.py", "backend/get_ocr_models.py", "backend/mithi_service.py", "backend/requirements*.txt", "frontend/package-lock.json", "tests/check_clean_install.py", ".github/workflows/clean-install.yml"]
+    paths: ["RUN_MANGAVERSE.ps1", "START_MANGAVERSE.cmd", "backend/parts.py", "backend/get_ocr_models.py", "backend/mithi_service.py", "backend/ocr_service.py", "backend/line_groups.py", "backend/requirements*.txt", "frontend/package-lock.json", "tests/check_*.py", "tests/e2e_run_all.py", "frontend/e2e/**", ".github/**"]
 permissions:
   contents: read
+env:
+  PYTHONUTF8: "1"
 jobs:
+  # A new person: no Python, no Node.js, no Tesseract. START_MANGAVERSE.cmd is all they use.
   first-start:
     runs-on: windows-latest
     timeout-minutes: 60
@@ -17,33 +19,124 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.11"
-      - name: First start, check, second start
+      - name: Take Python and Node.js off this Windows
         shell: powershell
         run: |
-          if (Get-Command tesseract -ErrorAction SilentlyContinue) { throw "This Windows already has Tesseract" }
-          function Start-App([string]$log) {
-            $p = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File",".\RUN_MANGAVERSE.ps1","-Yes","-NoBrowser" -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-            for ($i = 0; $i -lt 1500; $i++) {
-              if ((Test-Path $log) -and (Select-String -Path $log -SimpleMatch "MangaVerse AI is running" -Quiet)) { return $p }
-              if ($p.HasExited) { break }
-              Start-Sleep 1
-            }
-            Get-Content $log, "$log.err" -Tail 80; throw "The app did not start"
-          }
-          function Stop-App($p) { taskkill /PID $p.Id /T /F | Out-Null; Start-Sleep 3 }
+          Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object { $_.DisplayName -match '^Node\.js' } | ForEach-Object { Start-Process msiexec -ArgumentList "/x", $_.PSChildName, "/qn" -Wait }
+          foreach ($f in "C:\Windows\py.exe", "C:\Windows\pyw.exe") { if (Test-Path $f) { Remove-Item $f -Force } }
+          foreach ($hive in "HKLM:\Software\Python", "HKCU:\Software\Python", "HKLM:\Software\WOW6432Node\Python") { if (Test-Path $hive) { Remove-Item $hive -Recurse -Force } }
+          $clean = ($env:Path -split ";" | Where-Object { $_ -and $_ -notmatch "python|node|npm|nvm|tesseract|WindowsApps" }) -join ";"
+          $winget = (Get-Command winget).Source
+          $clean += ";" + (Split-Path $winget)
+          foreach ($scope in "Machine", "User") { $v = [Environment]::GetEnvironmentVariable("Path", $scope); if ($v) { [Environment]::SetEnvironmentVariable("Path", (($v -split ";" | Where-Object { $_ -notmatch "python|node|npm|nvm|tesseract" }) -join ";"), $scope) } }
+          "Path=$clean" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: First start with START_MANGAVERSE.cmd
+        shell: powershell
+        run: |
+          foreach ($tool in "node", "npm", "tesseract", "py") { if (Get-Command $tool -ErrorAction SilentlyContinue) { throw "$tool is still here" } }
+          if (Get-Command python -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch "WindowsApps" }) { throw "python is still here" }
+          . .\.github\start_app.ps1
           $p = Start-App "first.log"
-          Get-Content first.log | Select-String -NotMatch "Collecting|Downloading|MB of about|Using cached"
-          $env:PYTHONUTF8 = "1"
-          .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173
-          $bad = $LASTEXITCODE
+          Show-Log "first.log"
+          .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173; Assert-Ok "the check"
+          .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173 --save mine.json; Assert-Ok "saving"
           Stop-App $p
-          if ($bad) { exit 1 }
           $p = Start-App "second.log"
           Get-Content second.log
           if (Select-String -Path second.log -Pattern "Installing|OCR language|Comic line reader:" -Quiet) { throw "The second start installed something again" }
-          if (((Invoke-WebRequest http://127.0.0.1:5173/api/library -UseBasicParsing).Content) -notmatch "manga_id") { throw "The books are gone after a restart" }
+          .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173 --again mine.json; Assert-Ok "after the restart"
           Stop-App $p
-          git status --porcelain
+      - name: The double-click file itself
+        shell: cmd
+        run: |
+          start "app" /min cmd /c "START_MANGAVERSE.cmd -SkipInstall -NoBrowser > cmd.log 2>&1"
+          powershell -NoProfile -Command "for($i=0;$i -lt 90;$i++){ try { if((Invoke-WebRequest http://127.0.0.1:5173/api/health -UseBasicParsing).StatusCode -eq 200){ 'START_MANGAVERSE.cmd started the app'; exit 0 } } catch {}; Start-Sleep 1 }; Get-Content cmd.log; exit 1"
+
+  # A person with version 2.0.0 and their own books puts the new files over the old ones.
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: 2.0.0, own data, then this version
+        shell: powershell
+        run: |
+          Copy-Item .github\start_app.ps1, tests\check_clean_install.py $env:RUNNER_TEMP
+          git checkout -q 1ff7007f068132aec661ad49ccbcd0c07d1d0967; Assert-Ok "2.0.0"
+          python -m venv .venv; .\.venv\Scripts\python.exe -m pip install -q -r backend\requirements.txt; Assert-Ok "pip"
+          Push-Location frontend; npm ci; Pop-Location; Assert-Ok "npm"
+          . "$env:RUNNER_TEMP\start_app.ps1"
+          $p = Start-App "old.log" @()
+          (Invoke-WebRequest http://127.0.0.1:5173/api/health -UseBasicParsing).Content
+          .\.venv\Scripts\python.exe "$env:RUNNER_TEMP\check_clean_install.py" http://127.0.0.1:5173 --save "$env:RUNNER_TEMP\mine.json"; Assert-Ok "saving"
+          Stop-App $p
+          git checkout -q $env:GITHUB_SHA; Assert-Ok "the new version"
+          $p = Start-App "new.log"
+          Show-Log "new.log"
+          (Invoke-WebRequest http://127.0.0.1:5173/api/health -UseBasicParsing).Content
+          .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173 --again "$env:RUNNER_TEMP\mine.json"; Assert-Ok "after the update"
+          Stop-App $p
+
+  # A speech recogniser writes down what the offline voice says.
+  voice-heard:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Start, speak, listen
+        shell: powershell
+        run: |
+          . .\.github\start_app.ps1
+          $p = Start-App "first.log"
+          python -m pip install -q faster-whisper==1.2.1; Assert-Ok "pip"
+          python tests\check_voice_heard.py http://127.0.0.1:5173; Assert-Ok "listening"
+          Stop-App $p
+
+  # Every screen in a real Chrome with the real OCR and the real voice. Google is a stand-in on this computer: no key, no quota.
+  browser:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - "only=narration,reader,story,app_shell,settings,welcome,viewports,books,paste,magic"
+          - "only=extension,extension_magic,extension_compat,usage,studio,classify,ocr_languages,book_names,accessibility,universal,hindi10,wire,every_action"
+          - "AISTORY,STOP,FLOW,SWITCHES,BOOKS_FLOW,FOUR"
+          - "SLOW,LONG_PAGE,ZERO_SKIP,OWN_TEXT,EARLY_TEXT,TEXT_TOOLS,BOOK_FORMATS,BOOK_VIEW"
+          - "AI_MIDDLE,PLACE,MAGIC_PLAY,PICTURES,MAGIC_TIMEOUTS"
+          - "FOLLOW,VOICE_STORE"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Install with the launcher, then the browser checks
+        shell: powershell
+        env:
+          PART: ${{ matrix.part }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          . .\.github\start_app.ps1
+          $p = Start-App "first.log"; Stop-App $p
+          $bad = @()
+          if ($env:PART -like "only=*") { .\.venv\Scripts\python.exe tests\e2e_run_all.py --only $env:PART.Substring(5); if ($LASTEXITCODE) { $bad += $env:PART } }
+          else { foreach ($v in $env:PART -split ",") {
+            $name = if ($v -eq "AI_MIDDLE") { "MV_E2E_AI_MIDDLE" } else { "MV_E2E_ONLY_$v" }
+            [Environment]::SetEnvironmentVariable($name, "1")
+            .\.venv\Scripts\python.exe tests\e2e_run_all.py --only aistory; if ($LASTEXITCODE) { $bad += $v }
+            [Environment]::SetEnvironmentVariable($name, $null) } }
+          if ($bad) { throw "FAILED: $($bad -join ', ')" }

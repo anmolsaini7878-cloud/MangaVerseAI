@@ -47,8 +47,10 @@ checksums: `docs/MODELS.md`.
 | pg-ocr-devanagari-v1, Hindi reader | huggingface.co/loay/pg-ocr-devanagari-v1 | Apache-2.0 (as its author states; training data not listed) |
 
 The manga models were tuned by their author on the **Manga109-s** research dataset. They are fetched on each user's own computer after a yes
-(`backend/parts.py`). Check that dataset's terms before any
-commercial use or redistribution of these files; they are not part of the program and must not be bundled without that check.
+(`backend/parts.py`); they are not part of the program and must not be bundled with it.
+Its publisher (HAL Lab, University of Tokyo) allows machine learning with it and the use of the results, also commercially; whoever publishes a
+trained model must name the dataset, and its pictures must not be passed on or sold ([terms](https://huggingface.co/datasets/hal-utokyo/Manga109-s), read on 1 January 2027).
+The terms do not say expressly whether the model files may be passed on by others, so this program does not do it. Before a commercial use, read them yourself; this is no legal advice.
 
 Test pages (not in the repository): *Pepper&Carrot* by David Revoy, CC BY 4.0, www.peppercarrot.com; used only to measure OCR.
 

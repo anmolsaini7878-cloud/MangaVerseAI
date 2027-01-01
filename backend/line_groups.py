@@ -149,6 +149,15 @@ def cut_apart(words: list[Any]) -> list[Any]:
     return out
 
 
+def join_lines(lines: list[str]) -> str:
+    """Japanese and Chinese lines follow each other without a space; two lines of
+    Latin letters in such a bubble do not ("WAIT FOR" + "ME" was read "WAIT FORME")."""
+    out = ""
+    for ln in lines:
+        out += (" " if re.search(r"[A-Za-zÀ-ɏ0-9][.,!?'\"]*$", out) and re.match(r"['\"]?[A-Za-zÀ-ɏ]", ln) else "") + ln
+    return out
+
+
 def _cut_at(text: str, width: float, x: float, off: float) -> int:
     """Where the text is cut for a gap at ``x``: between two words, or two letters
     of a script without spaces. 0 = no such place near it."""
@@ -184,6 +193,6 @@ def bubbles(words: list[Any]) -> list[dict[str, Any]]:
         way = "v" if tall > wide else "h" if wide > tall else ("v" if len(g) == 1 and g[0].b - g[0].t > g[0].r - g[0].l else "h")
         sizes = sorted(x.size for x in g)
         out.append({"l": min(x.l for x in g), "t": min(x.t for x in g), "r": max(x.r for x in g), "b": max(x.b for x in g),
-                    "text": "".join(x.text for x in _rows(g, way)), "words": [x.w for x in _rows(g, way)], "vertical": way == "v",
+                    "text": join_lines([x.text for x in _rows(g, way)]), "words": [x.w for x in _rows(g, way)], "vertical": way == "v",
                     "confidence": sum(x.w.confidence for x in g) / len(g), "glyph": sizes[len(sizes) // 2]})
     return out

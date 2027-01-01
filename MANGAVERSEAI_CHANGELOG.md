@@ -2,6 +2,13 @@
 
 ## [Unreleased] — master build (started 2026-12-06)
 
+### 2027-01-01, the same app checked on other computers (2.1.1)
+
+- OCR, page with Japanese or Chinese and a bubble in Latin letters: two lines of that bubble were joined without a space ("WAIT FORME"). Press "Re-run OCR" on a book for its old pages.
+- GitHub now checks the installation on a Windows without Python, Node.js and Tesseract, an update from 2.0.0 with own data, what the offline voice
+  says (a speech recogniser writes it down), and the browser suites with the real OCR and voice. Also new there: upright Chinese and a manga page whose panels are read in order.
+- README: Story Mode, Magic Copy-Paste, phones, Edge's voices were missing in the list of features. The terms of the Manga109-s data are described exactly.
+
 ### 2027-01-01, a complete installation from the first start (2.1.0)
 
 - **The first start sets everything up** (`START_MANGAVERSE.cmd` or `RUN_MANGAVERSE.ps1`): after a yes it installs what is missing of Python, Node.js,

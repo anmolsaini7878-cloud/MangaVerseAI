@@ -100,5 +100,27 @@ class TestSyntheticJapanesePage(unittest.TestCase):
         self.assertNotIn("t(", text)  # sound-effect noise left out
 
 
+class TwoLatinLines(unittest.TestCase):
+    """A Latin bubble on a Japanese page: "WAIT FOR" above "ME" was read "WAIT FORME" (1 Jan)."""
+
+    def text(self, *lines: str) -> str:
+        from backend.ocr_service import OcrWord, cjk_bubble_boxes
+
+        words = [OcrWord(text=t, confidence=95.0, left=100, top=100 + 60 * i, width=30 * len(t), height=44, block=1, line=i + 1)
+                 for i, t in enumerate(lines)]
+        both = {"|".join(b["text"] for b in cjk_bubble_boxes(words, line_boxes=line_reader) or []) for line_reader in (True, False)}
+        self.assertEqual(len(both), 1, both)  # the line reader and Tesseract alone
+        return both.pop()
+
+    def test_latin_lines_get_a_space(self) -> None:
+        self.assertEqual(self.text("PLEASE WAIT FOR", "ME AT THE STATION."), "PLEASE WAIT FOR ME AT THE STATION.")
+        self.assertEqual(self.text("WAIT, TOM.", "IT'S ME!"), "WAIT, TOM. IT'S ME!")
+
+    def test_japanese_lines_and_a_hyphen_do_not(self) -> None:
+        self.assertEqual(self.text("どうして黙って", "いたんですか"), "どうして黙っていたんですか")
+        self.assertEqual(self.text("彼はOK", "と言った"), "彼はOKと言った")
+        self.assertEqual(self.text("UNDER-", "GROUND"), "UNDER-GROUND")
+
+
 if __name__ == "__main__":
     unittest.main()

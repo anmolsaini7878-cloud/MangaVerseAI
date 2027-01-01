@@ -2,6 +2,8 @@
 part there, and a drawn comic page in every language read for real (no stand-ins).
 
     python tests/check_clean_install.py http://127.0.0.1:5173
+    python tests/check_clean_install.py http://127.0.0.1:5173 --save mine.json    (a person reads, notes, corrects, sets)
+    python tests/check_clean_install.py http://127.0.0.1:5173 --again mine.json   (after a restart or an update: all still there?)
 
 It imports its own pictures into the library of THAT app: only for a test installation.
 Accuracy on these clean drawn pages says that the data is there and works, not how well
@@ -15,6 +17,7 @@ import re
 import sys
 import urllib.request
 import uuid
+import zipfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -33,9 +36,31 @@ PAGES = {
     "Korean": ("kor", [(KO, 48, ["왜 나에게 사실을", "말하지 않았어?"], 0), (KO, 48, ["내일 아침까지", "꼭 돌아올게."], 0)]),
     "Chinese, Simplified": ("chi_sim", [(HANS, 50, ["你为什么没有", "告诉我这件事？"], 0), (HANS, 50, ["明天早上我们", "一定会回来。"], 0)]),
     "Chinese, Traditional": ("chi_tra", [(HANT, 50, ["你為什麼沒有", "告訴我這件事？"], 0), (HANT, 50, ["明天早上我們", "一定會回來。"], 0)]),
+    "Chinese, Simplified, vertical": ("chi_sim_vert", [(HANS, 50, ["你为什么没有", "告诉我这件事"], 1), (HANS, 50, ["明天早上我们", "一定会回来"], 1)]),
+    "Chinese, Traditional, vertical": ("chi_tra_vert", [(HANT, 50, ["你為什麼沒有", "告訴我這件事"], 1), (HANT, 50, ["明天早上我們", "一定會回來"], 1)]),
     "Japanese and English": (None, [(JA, 50, ["どうして黙って", "いたんですか？"], 0), (LATIN, 44, ["PLEASE WAIT FOR", "ME AT THE STATION."], 0)]),
     "Hindi and English": (None, [(HINDI, 50, ["तुम इतनी रात को", "कहाँ जा रहे हो?"], 0), (LATIN, 44, ["PLEASE WAIT FOR", "ME AT THE STATION."], 0)]),
 }
+# A manga page: four panels, upright lettering. It is read from the right to the left, then down.
+MANGA = [["どこへ行くの", "ですか"], ["海を見に行く", "んだよ"], ["私も一緒に", "行きたい"], ["早く準備を", "しなさい"]]
+
+
+def manga_page() -> bytes | None:
+    f = font(JA, 44)
+    if f is None:
+        return None
+    im = Image.new("RGB", (1200, 1700), "white")
+    d = ImageDraw.Draw(im)
+    for i, lines in enumerate(MANGA):
+        x, y = (620 if i % 2 == 0 else 30), (30 if i < 2 else 870)
+        d.rectangle((x, y, x + 550, y + 800), outline="black", width=6, fill=(205, 205, 205))
+        d.ellipse((x + 150, y + 130, x + 400, y + 560), fill="white", outline="black", width=4)
+        for k, t in enumerate(lines):
+            for j, c in enumerate(t):
+                d.text((x + 285 - k * 62, y + 205 + j * 48), c, font=f, fill="black")
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
 
 
 def font(names: tuple[str, ...], size: int):  # type: ignore[no-untyped-def]
@@ -76,12 +101,66 @@ def plain(s: str) -> str:  # (Hindi vowel signs are no "letters" for \W: only sp
     return re.sub(r"[\s?？!！.,。、।¿¡…·]+", "", s).lower()
 
 
-def main(web: str) -> int:
-    def call(method: str, path: str, data: bytes | None = None, kind: str | None = None):  # type: ignore[no-untyped-def]
+def caller(web: str):  # type: ignore[no-untyped-def]
+    def call(method: str, path: str, data: object = None, kind: str | None = None):  # type: ignore[no-untyped-def]
+        if data is not None and not isinstance(data, bytes):
+            data, kind = json.dumps(data).encode(), "application/json"
         r = urllib.request.Request(web + path, data=data, method=method, headers={"Origin": web, **({"Content-Type": kind} if kind else {})})
         with urllib.request.urlopen(r, timeout=300) as x:  # noqa: S310 - this computer
             return json.loads(x.read() or b"null")
+    return call
 
+
+def add(call, name: str, data: bytes) -> str:  # type: ignore[no-untyped-def]
+    edge = uuid.uuid4().hex
+    body = (f'--{edge}\r\nContent-Disposition: form-data; name="files"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'
+            .encode() + data + f"\r\n--{edge}--\r\n".encode())
+    got = call("POST", "/api/library/import?allow_duplicate=true", body, f"multipart/form-data; boundary={edge}")
+    return str((got.get("manga") or got)["manga_id"])
+
+
+def mine(call, manga: str, book: str) -> dict:  # type: ignore[no-untyped-def]
+    """Everything a person made, as the app tells it now."""
+    u = call("GET", f"/api/userdata/{manga}")
+    s, place = call("GET", "/api/settings"), call("GET", f"/api/progress/{manga}")
+    return {"page": place["page_number"], "bookmarks": [x["page"] for x in u["bookmarks"]], "notes": [x["text"] for x in u["notes"]],
+            "corrected": call("GET", f"/api/library/{manga}/pages/1/ocr")["text"], "rate": s["narration_rate"], "language": s["narration_language"],
+            "book": {k: call("GET", f"/api/books/{book}")["progress"][k] for k in ("chapter", "paragraph")}}
+
+
+def save(web: str, file: str) -> int:
+    call = caller(web)
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f:
+        for i in range(1, 4):
+            f.writestr(f"{i:03}.png", page([(LATIN, 44, [f"THIS IS PAGE {i}"], 0), (LATIN, 44, ["PLEASE KEEP IT"], 0)]) or b"")
+    manga = add(call, "kept.cbz", z.getvalue())
+    book = call("POST", "/api/books/import-text", {"title": "Kept", "text": "\n\n".join(f"Paragraph {i} of a book that stays." for i in range(1, 9))})["book_id"]
+    call("POST", f"/api/progress/{manga}", {"page_number": 2})
+    call("POST", f"/api/userdata/{manga}/bookmarks", {"page": 3})
+    call("POST", f"/api/userdata/{manga}/notes", {"page": 2, "text": "my own note: क्यों?"})
+    call("POST", f"/api/library/{manga}/pages/1/ocr/correct", {"corrected_text": "MY CORRECTED LINE"})
+    call("PUT", f"/api/books/{book}/progress", {"chapter": 0, "paragraph": 5})
+    for k, v in (("narration_rate", 1.25), ("narration_language", "hi")):
+        call("PUT", f"/api/settings/{k}", {"key": k, "value": v})
+    now = mine(call, manga, book)
+    want = {"page": 2, "bookmarks": [3], "notes": ["my own note: क्यों?"], "corrected": "MY CORRECTED LINE", "rate": 1.25, "language": "hi",
+            "book": {"chapter": 0, "paragraph": 5}}
+    Path(file).write_text(json.dumps({"manga": manga, "book": book, "mine": now}), encoding="utf-8")
+    print("ok   saved" if now == want else "FAIL not everything was saved", now)
+    return 0 if now == want else 1
+
+
+def again(web: str, file: str) -> int:
+    was = json.loads(Path(file).read_text(encoding="utf-8"))
+    now = mine(caller(web), was["manga"], was["book"])
+    for k, v in was["mine"].items():
+        print(f"{'ok  ' if now[k] == v else 'FAIL'} still there: {k} {now[k]!r}")
+    return 0 if now == was["mine"] else 1
+
+
+def main(web: str) -> int:
+    call = caller(web)
     bad: list[str] = []
 
     def must(what: str, ok: bool, seen: object = "") -> None:
@@ -103,19 +182,26 @@ def main(web: str) -> int:
         if picture is None:
             print(f"SKIP {name}: this Windows has no font for it")
             continue
-        edge = uuid.uuid4().hex
-        body = (f'--{edge}\r\nContent-Disposition: form-data; name="files"; filename="{uuid.uuid4().hex}.png"\r\nContent-Type: image/png\r\n\r\n'
-                .encode() + picture + f"\r\n--{edge}--\r\n".encode())
-        got = call("POST", "/api/library/import?allow_duplicate=true", body, f"multipart/form-data; boundary={edge}")
-        book = (got.get("manga") or got)["manga_id"]
+        book = add(call, f"{uuid.uuid4().hex}.png", picture)
         want = plain("".join(t for g in groups for t in g[2]))
         for lang in ("auto", *([chosen] if chosen else [])):
             r = call("POST", f"/api/library/{book}/pages/1/ocr?lang={lang}&force=true")
             right = difflib.SequenceMatcher(None, want, plain(r.get("text") or ""), autojunk=False).ratio()
-            must(f"{name} ({lang})", right >= LEAST, f"{right:.0%}, read as {r.get('lang')}: {(r.get('text') or '').strip()[:90]!r}")
+            spaces = not any("WAIT FOR" in t for g in groups for t in g[2]) or "WAIT FOR ME AT" in " ".join((r.get("text") or "").split())
+            must(f"{name} ({lang})", right >= LEAST and spaces, f"{right:.0%}, read as {r.get('lang')}: {(r.get('text') or '').strip()[:90]!r}")
+    picture = manga_page()
+    if picture is None:
+        print("SKIP manga page: this Windows has no Japanese font")
+    else:
+        book = add(call, f"{uuid.uuid4().hex}.png", picture)
+        seen = plain(call("POST", f"/api/library/{book}/pages/1/ocr?lang=auto&force=true").get("text") or "")
+        want = [plain("".join(x)) for x in MANGA]
+        right = difflib.SequenceMatcher(None, "".join(want), seen, autojunk=False).ratio()
+        at = [seen.find(x[:4]) for x in want]
+        must("a manga page with four panels, in reading order", right >= LEAST and -1 not in at and at == sorted(at), f"{right:.0%} {at} {seen!r}")
     if call("GET", "/api/tts/mithi/status").get("available"):
         for lang, text in (("hi", "नमस्ते, यह एक परीक्षा है।"), ("en", "Hello, this is a test.")):
-            a = call("POST", "/api/tts/mithi/synthesize", json.dumps({"text": text, "language": lang, "voice": "charvi"}).encode(), "application/json")
+            a = call("POST", "/api/tts/mithi/synthesize", {"text": text, "language": lang, "voice": "charvi"})
             must(f"offline voice speaks ({lang})", (a.get("duration_seconds") or 0) > 0.8, f"{a.get('duration_seconds')} s")
     print("\nFAILED: " + ", ".join(bad) if bad else "\nAll right.")
     return 1 if bad else 0
@@ -124,4 +210,5 @@ def main(web: str) -> int:
 if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
-    sys.exit(main(sys.argv[1].rstrip("/")))
+    url, rest = sys.argv[1].rstrip("/"), sys.argv[2:]
+    sys.exit({"--save": save, "--again": again}[rest[0]](url, rest[1]) if rest else main(url))
