@@ -38,7 +38,7 @@ export async function launch({ port = 9335, extraArgs = [], firstLaunch = false,
   if (!target) { proc.kill(); throw new Error("Chrome did not start"); }
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r));
-  let id = 0; const pending = new Map(); const errors = [];
+  let id = 0; const pending = new Map(); const errors = []; const open = new Map(); const lost = [];
   // A frozen or crashed tab never answers: fail loudly instead of waiting
   // forever (a 13 Dec 2026 hindi10 run hung 25 min on one unanswered call).
   const NO_ANSWER_MS = 300000;
@@ -46,21 +46,43 @@ export async function launch({ port = 9335, extraArgs = [], firstLaunch = false,
   ws.addEventListener("message", (ev) => {
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); clearTimeout(p.timer); p.resolve(m); }
-    if ((NET_LOG || net) && m.method?.startsWith("Network.")) note(m, port, net);
+    if (m.method?.startsWith("Network.")) {
+      if (NET_LOG || net) note(m, port, net);
+      const q = m.params;
+      if (m.method === "Network.requestWillBeSent") open.set(q.requestId, { url: q.request.url, t: Date.now() });
+      else if (m.method === "Network.responseReceived" && open.has(q.requestId)) open.get(q.requestId).status = q.response.status;
+      else if (m.method === "Network.loadingFinished" || m.method === "Network.loadingFailed") { if (q.errorText && !q.canceled) lost.push(`${q.errorText} ${open.get(q.requestId)?.url}`); open.delete(q.requestId); }
+    }
     if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails?.exception?.description || m.params.exceptionDetails?.text);
     if (m.method === "Inspector.targetCrashed") failAll("the browser tab CRASHED (often: the computer ran low on memory)");
   });
   ws.addEventListener("close", () => failAll("the connection to the browser closed"));
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const ask = (method, params = {}) => new Promise((resolve, reject) => {
     const i = ++id;
     const timer = setTimeout(() => { if (pending.delete(i)) reject(new Error(`the browser did not answer ${method} within ${NO_ANSWER_MS / 1000} s (tab frozen or crashed?)`)); }, NO_ANSWER_MS);
     pending.set(i, { resolve, reject, timer });
     ws.send(JSON.stringify({ id: i, method, params }));
   });
+  /** A page of the app counts as opened when the app has drawn its frame: the suites wait a fixed time after
+   * this, which on a slow computer was over before (1 Jan, GitHub). A page that never comes says what it waits for. */
+  const send = async (method, params = {}) => {
+    const again = method === "Page.reload";
+    if (again) await ask("Runtime.evaluate", { expression: "window.__before = true" }); // the page that is about to go
+    const r = await ask(method, params);
+    if (!again && (method !== "Page.navigate" || !/^http/.test(params.url))) return r;
+    const t0 = Date.now(), look = (e) => ask("Runtime.evaluate", { expression: e, returnByValue: true }).then((x) => x.result?.result?.value).catch(() => null);
+    while (Date.now() - t0 < 20000) {
+      const s = await look(`window.__before || document.readyState === "loading" ? "" : !document.getElementById("root") ? "other" : document.querySelector("main") ? "app" : ""`);
+      if (s) return r;
+      await sleep(50);
+    }
+    console.log(`INFO  ${params.url ?? "the page loaded again"} is not drawn after 20 s: ${await look(`document.readyState + " " + location.href + " " + document.body?.innerText.slice(0, 200)`)}; waiting for ${JSON.stringify([...open.values()].slice(0, 12).map((x) => [x.url, x.status ?? "no answer", Date.now() - x.t]))} of ${open.size}; lost ${JSON.stringify(lost.slice(-6))}; errors ${JSON.stringify(errors.slice(-3))}`);
+    return r;
+  };
   await send("Inspector.enable");
   await send("Runtime.enable");
   await send("Page.enable");
-  if (NET_LOG || net) await send("Network.enable");
+  await send("Network.enable");
   if (!firstLaunch) await send("Page.addScriptToEvaluateOnNewDocument", { source: WELCOME_SEEN });
   const evaluate = async (expr) => {
     const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true,

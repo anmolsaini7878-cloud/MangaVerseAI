@@ -164,6 +164,7 @@ try {
   await b.evaluate(`[...document.querySelectorAll("button")].find((x) => x.innerText.trim() === "Next ›").click()`); await sleep(700);
   p = await bookPlace(); ok("next chapter: its first paragraph", p.chapter === 1 && p.paragraph === 0 && !p.offset, p);
   await b.send("Page.reload", {}); await sleep(900);
+  await until(() => b.evaluate(`/Section 2 of/.test(${q("book-position")}.innerText)`));
   ok("and opened there", /Section 2 of/.test(await b.evaluate(`${q("book-position")}.innerText`)));
   for (let i = 0; i < 12; i++) await click("book-para-next");
   await open("/books"); await sleep(300); p = await bookPlace();

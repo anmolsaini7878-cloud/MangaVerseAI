@@ -21,12 +21,14 @@ try {
 
   await r.check("opens on page 1 with real image", async () => `page=${await pageVal()}`);
   await r.check("ArrowRight goes forward in LTR", async () => {
-    await b.key("ArrowRight"); await sleep(200);
+    await b.key("ArrowRight"); await sleep(200); // one key press; a slow computer may draw the page later
+    for (let i = 0; i < 30 && (await pageVal()) !== "2"; i++) await sleep(100);
     const v = await pageVal(); if (v !== "2") throw new Error(`page=${v}`); return "page=2";
   });
   await r.check("ArrowRight goes BACK in RTL", async () => {
     await b.click(btn("Reading direction")); await sleep(200);
     await b.key("ArrowRight"); await sleep(200);
+    for (let i = 0; i < 30 && (await pageVal()) !== "1"; i++) await sleep(100);
     const v = await pageVal(); if (v !== "1") throw new Error(`page=${v}`);
     await b.click(btn("Reading direction")); await sleep(200);
     return "page=1";

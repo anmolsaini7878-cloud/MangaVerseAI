@@ -35,11 +35,15 @@ export function CaptureWatcher() {
     };
     const tick = async () => {
       let answered = false;
+      const known = seen.current;
       try {
-        const r = await fetch(absoluteApiUrl(`/api/capture/events?after=${seen.current ?? 0}`));
+        const r = await fetch(absoluteApiUrl(`/api/capture/events?after=${known ?? 0}`));
         answered = r.status < 500; // the dev server answers 500/502 for a stopped backend
         if (!r.ok) return;
         const data = (await r.json()) as { seq: number; events: CaptureEvent[] };
+        // Asked twice before the first answer came (a slow start): the later one tells the same again, or even
+        // what was captured long ago. The next look brings whatever is missing.
+        if (seen.current !== known) return;
         // First answer: remember where we are; only newer captures are announced.
         if (seen.current === null) { seen.current = data.seq; return; }
         seen.current = data.seq;

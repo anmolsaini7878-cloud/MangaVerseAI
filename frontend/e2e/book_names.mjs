@@ -74,7 +74,7 @@ ok("English-voice list shown", await waitFor(async () => (await txt()).includes(
 ok("ordinary English words get no English hint", !/Silver →|Worm →|Brother →/.test(await txt()));
 await b.evaluate(`window.__spoken = []`);
 ok("Read aloud starts (English)", await click("▶ Read aloud"));
-await waitFor(async () => (await b.evaluate("window.__spoken.length")) >= 6);
+await waitFor(async () => (await b.evaluate("window.__spoken.length")) >= 6 && (await b.evaluate("window.__spoken.join()")).includes("In spring the village"));
 await click("■ Stop"); await sleep(300);
 spoken = await b.evaluate("window.__spoken.join(' | ')");
 ok("English voice receives the respelling, not Devanagari", spoken.includes("Fahng Yoo-eh") && !/[\u0900-\u097F]/.test(spoken), spoken.slice(0, 200));

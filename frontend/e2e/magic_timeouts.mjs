@@ -119,21 +119,28 @@ if (ONLY.includes("A")) {
 
 // ---------- B. voice request never answers ----------
 if (ONLY.includes("B")) {
+  // Long enough for the real voice of the other paragraphs on a slow computer (1 Jan: 2.5 s was not, and the
+  // first paragraph already stopped), still far below the app's own limit.
+  const HANG_MS = 12000;
+  await b.send("Page.navigate", { url: `${web}/magic-paste` }); await sleep(500);
+  await ev(`sessionStorage.setItem("mt.custom", "1"); localStorage.setItem("mv.timeouts", ${JSON.stringify(JSON.stringify({ ...LIMITS, voiceRequestMs: HANG_MS }))})`);
   await pasteChapter('<p>DELTA is the first paragraph.</p><p>ECHO is the second paragraph.</p><p>FOXTROT is the third paragraph.</p>', []);
   await ev(`window.__ctl.hang = "ECHO"; window.__played = []; window.__voice = []`);
   await click("[data-testid=magic-play]");
-  const stopped = await waitFor(async () => !!(await failureBox()), 40000);
+  const stopped = await waitFor(async () => !!(await failureBox()), 90000);
   const f = await failureBox();
   ok("B: a voice part that never arrives stops narration with a voice failure", stopped && f?.stage === "audio", JSON.stringify(f));
   const v = await ev("JSON.stringify(window.__voice)").then(JSON.parse);
   const hung = v.filter((x) => x.hung);
   ok("B: every hanging voice request was stopped by the app (aborted), none left open", hung.length >= 1 && hung.every((x) => x.aborted), JSON.stringify(hung.map((x) => ({ waited: x.t1 - x.t0, aborted: x.aborted }))));
-  ok("B: each was stopped at the limit (not earlier, not much later)", hung.every((x) => x.t1 - x.t0 >= 2400 && x.t1 - x.t0 < 6000));
+  // One asked ahead may be handed over to the paragraph's own request before its limit (the server still finishes and keeps it).
+  ok("B: the one waited for was stopped at the limit (not earlier), none later", hung.every((x) => x.t1 - x.t0 < HANG_MS + 3500) && hung.at(-1)?.t1 - hung.at(-1)?.t0 >= HANG_MS - 100);
   await sleep(1000);
   const pB = await played();
   ok("B: the first paragraph was read; nothing from the failed one on", pB.some((x) => x.text.includes("DELTA") && x.ended) && !pB.some((x) => /ECHO|FOXTROT/.test(x.text)), JSON.stringify(pB.map((x) => x.text.slice(0, 22))));
   ok("B: not 'reading' and not finished after the failure", !(await progress()).includes("reading") && !(await finished()), await progress());
-  await ev(`window.__ctl.hang = null; window.__played = []`);
+  // The limit was under test up to here, and only the stall limit in C: the real voice gets time enough.
+  await ev(`window.__ctl.hang = null; window.__played = []; localStorage.setItem("mv.timeouts", ${JSON.stringify(JSON.stringify({ ...LIMITS, voiceRequestMs: 90000 }))})`);
   await click("[data-testid=magic-narration-retry]");
   const done = await waitFor(finished, 120000);
   const pR = await played();
@@ -147,7 +154,7 @@ if (ONLY.includes("C")) {
   await ev(`window.__ctl.stall = "HOTEL"; window.__played = []`);
   const t0 = Date.now();
   await click("[data-testid=magic-play]");
-  const stopped = await waitFor(async () => !!(await failureBox()), 40000);
+  const stopped = await waitFor(async () => !!(await failureBox()), 90000);
   const f = await failureBox();
   ok("C: stalled audio stops narration with a voice failure (no endless 'reading')", stopped && f?.stage === "audio", JSON.stringify(f));
   const pC = await played();

@@ -54,13 +54,15 @@ const LOOK = `(() => { const name = (e) => (e.getAttribute("aria-label") || e.in
     if (!t) out.push("cannot be reached: " + name(e)); else if (t !== e && !e.contains(t) && !t.contains(e) && ![...(e.labels || [])].some((l) => l.contains(t))) out.push("covered: " + name(e)); }
   return JSON.stringify([document.documentElement.scrollWidth - innerWidth, document.body.innerText.length, [...new Set(out)]]); })()`;
 let failed = 0;
+/** The page is there (a slow computer needs longer than the fixed waits); one that never comes is still found empty. */
+const drawn = async () => { for (let i = 0; i < 80 && !(await evalJs(`!!document.getElementById("main-sidebar") && document.body.innerText.length > 50`)); i++) await sleep(250); };
 for (const s of sizes) {
   await send("Emulation.setDeviceMetricsOverride", { width: s.width, height: s.height, deviceScaleFactor: 1, mobile: s.mobile });
   await send("Emulation.setTouchEmulationEnabled", { enabled: s.mobile });
   for (const p of pages) {
     await send("Page.navigate", { url: base + p });
     await sleep(2500);
-    for (let i = 0; i < 80 && !(await evalJs(`!!document.getElementById("main-sidebar") && document.body.innerText.length > 50`)); i++) await sleep(250); // a slow computer
+    await drawn();
     const m = JSON.parse(await evalJs(`JSON.stringify({
       sw: document.documentElement.scrollWidth, iw: window.innerWidth,
       bottomNav: !!document.querySelector('nav[aria-label="Quick navigation"]') && getComputedStyle(document.querySelector('nav[aria-label="Quick navigation"]')).display !== 'none',
@@ -84,7 +86,7 @@ for (const [name, width, height, mobile] of [["small phone", 320, 568, true], ["
   const wrong = [];
   for (const p of [...pages, ...more]) {
     await send("Page.navigate", { url: base + p });
-    await sleep(1200);
+    await sleep(1200); await drawn();
     const [over, text, out] = JSON.parse(await evalJs(LOOK) ?? '[0,0,["no answer"]]');
     if (over > 1) wrong.push(`${p} is ${over} px too wide`);
     if (text < 50) wrong.push(`${p} is empty`);
@@ -96,7 +98,7 @@ for (const [name, width, height, mobile] of [["small phone", 320, 568, true], ["
 // Drawer opens on phone
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
 await send("Page.navigate", { url: base + "/" });
-await sleep(2000);
+await sleep(2000); await drawn();
 await evalJs(`[...document.querySelectorAll('nav[aria-label="Quick navigation"] button')].find(b=>b.textContent.includes('Menu')).click()`);
 await sleep(400);
 const drawer = await evalJs(`getComputedStyle(document.getElementById('main-sidebar')).display !== 'none'`);

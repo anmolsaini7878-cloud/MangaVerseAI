@@ -19,11 +19,11 @@ async function importViaDialog(file) {
   await b.send("Page.navigate", { url: `${web}/library` });
   await waitFor(async () => (await b.evaluate(`!![...document.querySelectorAll("button")].find((x) => x.innerText.trim() === "Import")`)));
   await b.evaluate(`[...document.querySelectorAll("button")].find((x) => x.innerText.trim() === "Import").click()`);
-  await sleep(500);
+  await waitFor(async () => await b.evaluate(`!!document.querySelector("[role=dialog] input[type=file]")`));
   const root = (await b.send("DOM.getDocument", {})).result.root;
   const { nodeId } = (await b.send("DOM.querySelector", { nodeId: root.nodeId, selector: "[role=dialog] input[type=file]" })).result;
   await b.send("DOM.setFileInputFiles", { nodeId, files: [file] });
-  await sleep(400);
+  await waitFor(async () => await b.evaluate(`document.getElementById("import-confirm")?.disabled === false`)); // off until the app has reached its server
   await b.evaluate(`document.getElementById("import-confirm").click()`);
 }
 

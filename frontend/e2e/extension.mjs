@@ -135,11 +135,13 @@ ok("sending the same chapter again is caught as a duplicate", /already in your l
 await fetch(`${api}/api/onboarding`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ skipped: true }) });
 await browser.send("Target.createTarget", { url: `${web}/books` });
 await sleep(3500);
-const appT = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page" && t.url.startsWith(`${web}/books`));
+let appT; for (let i = 0; i < 80 && !appT; i++) { appT = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page" && t.url.startsWith(`${web}/books`)); if (!appT) await sleep(250); } // a slow computer needs longer to get there
 const A = appT ? connect(appT.webSocketDebuggerUrl) : null; if (A) await A.open;
 // Open means: shown, and it has asked once what was captured before (a loaded computer needs more than 3.5 s).
 for (let i = 0; i < 120 && A; i++) { if (await A.ev(`(document.querySelector("main")?.innerText ?? "").length > 40 && performance.getEntriesByType("resource").some((x) => x.name.includes("/api/capture/events") && x.responseEnd)`)) break; await sleep(250); }
 await sleep(300);
+
+ok("a chapter captured before the app was opened is not announced as new", !!A && !/Captured from the browser/.test(await A.ev("document.body.innerText")));
 
 // Novel chapter text: same tab, now on a web-novel page.
 const before = (await (await fetch(`${api}/api/capture/events`)).json()).seq;
@@ -161,7 +163,9 @@ const evs = (await (await fetch(`${api}/api/capture/events?after=${before}`)).js
 ok("the app is told about the capture", evs.some((e) => e.kind === "book" && e.id === nb?.book_id), JSON.stringify(evs));
 let shown = "";
 for (let i = 0; i < 40 && A; i++) { shown = await A.ev("document.body.innerText"); if (/Captured from the browser/.test(shown)) break; await sleep(250); }
+ok("the app is open in another tab", !!A);
 ok("the open app shows a notice naming the captured book", /Captured from the browser/.test(shown) && /Reverend Test[^\n]*2 chapters/.test(shown), (shown.match(/Captured from the browser[^]*?chapters[^\n]*/) ?? [""])[0].slice(0, 160));
+for (let i = 0; i < 40 && A && !/Reverend Test/.test(await A.ev("document.querySelector('main')?.innerText ?? ''")); i++) await sleep(250); // the list is asked for after the notice
 ok("the open Books list refreshes with the new book", !!A && /Reverend Test/.test(await A.ev("document.querySelector('main')?.innerText ?? ''")));
 const evWeb = await fetch(`${api}/api/capture/events`, { headers: { Origin: `http://127.0.0.1:${SITE_PORT}` } });
 ok("a website cannot read the capture notices", evWeb.status === 403, String(evWeb.status));
