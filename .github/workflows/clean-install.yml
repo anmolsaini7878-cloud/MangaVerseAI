@@ -119,7 +119,7 @@ jobs:
 
   # Real Chrome, real OCR, real offline voice. Google is a stand-in on this computer: no key, no quota.
   # Not here, because these computers have no sound device (Windows' own voices fail: "synthesis-failed") or make speech slower than it
-  # is heard: narration, story, welcome, aistory, AI_MIDDLE, LONG_PAGE, OWN_TEXT, VOICE_STORE. Run those on a computer with sound (docs/RELEASE_CHECKLIST.md).
+  # is heard: narration, story, welcome, hindi10, aistory, AI_MIDDLE, LONG_PAGE, OWN_TEXT, VOICE_STORE. Run those on a computer with sound (docs/RELEASE_CHECKLIST.md).
   browser:
     runs-on: windows-latest
     timeout-minutes: 75
@@ -128,7 +128,7 @@ jobs:
       matrix:
         part:
           - "only=reader,app_shell,settings,viewports,books,paste,magic"
-          - "only=extension,extension_magic,extension_compat,usage,studio,classify,ocr_languages,book_names,accessibility,universal,hindi10,wire,every_action"
+          - "only=extension,extension_magic,extension_compat,usage,studio,classify,ocr_languages,book_names,accessibility,universal,wire,every_action"
           - "STOP,FLOW,SWITCHES,BOOKS_FLOW,FOUR"
           - "SLOW,ZERO_SKIP,EARLY_TEXT,TEXT_TOOLS,BOOK_FORMATS,BOOK_VIEW"
           - "PLACE,MAGIC_PLAY,PICTURES,MAGIC_TIMEOUTS"

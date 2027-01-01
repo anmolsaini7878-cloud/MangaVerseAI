@@ -75,7 +75,9 @@ function Install-Program([string]$id, [string]$name, [string]$link) {
 
 # What was installed last, told by the files that list it: an update installs what is new by itself.
 function Get-ListHash([string[]]$files) {
-    return (($files | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join "-")
+    # Not Get-FileHash: Windows PowerShell does not find it when it is started from a PowerShell 7 window.
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    return (($files | ForEach-Object { [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($_))) -replace "-", "" }) -join "-")
 }
 function Test-Stamp([string]$stamp, [string]$hash) {
     return ((Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $hash))

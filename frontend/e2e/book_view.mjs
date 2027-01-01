@@ -9,6 +9,8 @@ const ROUNDS = Number(process.env.MV_BV_ROUNDS || 48);
 let fails = 0;
 const ok = (name, cond, info = "") => { if (!cond) fails++; console.log(`${cond ? "PASS" : "FAIL"} ${name}${info === "" ? "" : ` — ${typeof info === "string" ? info : JSON.stringify(info)}`}`); };
 const b = await launch({ port: +port });
+/** Windows with "Animation effects" on or off (1 Jan: off, a page was measured before the letters had their new size). */
+const motion = (on) => b.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: on ? "no-preference" : "reduce" }] });
 const size = (w, h) => b.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
 await size(1280, 860);
 await b.send("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("mangaverse.onboarding.done","1");` });
@@ -48,6 +50,7 @@ try {
   ];
   const lost = [];
   for (let n = 0; n < ROUNDS; n++) {
+    await motion(n < ROUNDS / 2); // the second half without animations
     const i = (n * 7 + 3) % (last + 1), wait = waits[n % waits.length], [name, change] = changes[n % changes.length];
     if (n % 3 === 0 && await press(i)) { /* a real click */ } else await b.evaluate(`document.querySelector('[data-testid=book-text] [data-para="${i}"]').click()`);
     await sleep(wait);
@@ -57,6 +60,7 @@ try {
     const s = await state(i);
     if (!came || !s.shown || s.said !== String(i + 1)) lost.push({ n, change: name, wait, want: i + 1, came, ...s, comes_back: await until(async () => (await state(i)).shown, 3000) });
   }
+  await motion(true);
   ok(`the chosen paragraph stays on the page (${ROUNDS} changes)`, lost.length === 0, lost.slice(0, 6));
 
   // Back from another section and at once to a note, on a slow computer: a timer

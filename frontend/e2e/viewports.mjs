@@ -60,6 +60,7 @@ for (const s of sizes) {
   for (const p of pages) {
     await send("Page.navigate", { url: base + p });
     await sleep(2500);
+    for (let i = 0; i < 80 && !(await evalJs(`!!document.getElementById("main-sidebar") && document.body.innerText.length > 50`)); i++) await sleep(250); // a slow computer
     const m = JSON.parse(await evalJs(`JSON.stringify({
       sw: document.documentElement.scrollWidth, iw: window.innerWidth,
       bottomNav: !!document.querySelector('nav[aria-label="Quick navigation"]') && getComputedStyle(document.querySelector('nav[aria-label="Quick navigation"]')).display !== 'none',
