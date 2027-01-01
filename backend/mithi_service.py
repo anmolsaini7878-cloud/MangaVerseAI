@@ -29,6 +29,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -40,6 +41,7 @@ import numpy as np
 from .config import DATA_DIR, PROJECT_ROOT
 
 MODEL_ID = "Oomni/mithi-v2-flash"
+MODEL_REVISION = "1fc0dd68496a2483508ec764d310146c41ff90be"
 MODEL_VERSION = "2.0.0"
 MODEL_LICENSE = "Apache-2.0"
 MODEL_DIR: Path = PROJECT_ROOT / "models" / "mithi-v2-flash"
@@ -87,6 +89,20 @@ MODEL_FILES: tuple[tuple[str, int], ...] = (
     ("indic_encoder/spiece.model", 5646064),
     ("LICENSE", 11357),
 )
+
+# (SHA-256 of the files above in MODEL_REVISION.)
+MODEL_SHA256: dict[str, str] = {
+    "run.py": "e36d7d5381d6e5b82f99cfadf05ee1848027dbcf503c6d2ca3443769f5e429ec",
+    "config.json": "d8fb1c38620ae5c334149fe62f82e39525ac3fbb7155d63fe6ff34a55f775f95",
+    "decoder.safetensors": "ac23543e42b771a985dd835faff45549e798cdce6893675681f9f0a872478cf8",
+    "writer.safetensors": "b64ad7c92e8bfe66797f519ad508532a6a314edb51e2c1cc08003d84ea486562",
+    "voices.safetensors": "8d0fac38a44762260e2177c188328659fc06c549bd3ff1064ea978d050c6c37f",
+    "indic_encoder/config.json": "4b750e58ef4f52e4fe7c218243af6ba0e3ebf65bb0bb2f76c316fd113a69db3e",
+    "indic_encoder/model.safetensors": "839472b327c09e1d68d235c654e20e1ebe9d0101f41b9bc22f31fe9032f6ff9c",
+    "indic_encoder/old2new.npy": "5aafbba764e27ff63fad04dbb5a297cc00fb01cb63b29a0efcd4a532a8d3aa54",
+    "indic_encoder/spiece.model": "3a1173c2b6e144a02c001e289a05b5dbefddf247c50d4dcf42633158b2968fcb",
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+}
 
 # The same weights for ONNX Runtime: what this app speaks with (no PyTorch, no
 # downloaded program code). One fixed revision; each file is checked.
@@ -324,7 +340,7 @@ def _uses_onnx() -> bool:
 def wanted_files() -> list[tuple[str, Path, int, str, str | None]]:
     """What has to be on this computer: (name, where, size, address, SHA-256)."""
     onnx = _uses_onnx()
-    out = [(rel, MODEL_DIR / rel, size, f"https://huggingface.co/{MODEL_ID}/resolve/main/{rel}?download=true", None)
+    out = [(rel, MODEL_DIR / rel, size, f"https://huggingface.co/{MODEL_ID}/resolve/{MODEL_REVISION}/{rel}?download=true", MODEL_SHA256[rel])
            for rel, size in MODEL_FILES if not onnx or rel in _SHARED]
     if onnx:
         base = MODEL_DIR.parent / (MODEL_DIR.name + "-onnx")
@@ -547,6 +563,28 @@ def _is_sha(path: Path, sha: str | None) -> bool:
     return h.hexdigest() == sha
 
 
+PACKAGES = PROJECT_ROOT / "backend" / "requirements-tts.txt"
+
+
+def _get_packages() -> None:
+    """The voice's Python packages, into the app's own Python (the .venv), in the tested versions."""
+    if not missing_dependencies():
+        return
+    with _state.lock:
+        _state.install["message"] = "Installing the voice's Python packages (a few minutes)…"
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "--no-input", "--disable-pip-version-check", "-r", str(PACKAGES)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800, cwd=str(PROJECT_ROOT), check=False)
+    importlib.invalidate_caches()
+    if missing_dependencies():
+        last = [x for x in (r.stderr or r.stdout or "").splitlines() if x.strip()][-1:] or ["no message"]
+        raise RuntimeError(f"the Python packages {', '.join(missing_dependencies())} could not be installed: {last[0][:300]}")
+
+
+def install_state() -> dict[str, Any]:
+    with _state.lock:
+        return dict(_state.install)
+
+
 def _install_worker(reset: bool) -> None:
     files = wanted_files()
     with _state.lock:
@@ -568,6 +606,7 @@ def _install_worker(reset: bool) -> None:
         total = _state.install["bytes_total"]
     done_base = 0
     try:
+        _get_packages()
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
         if reset:
             marker = MODEL_DIR / INSTALL_MARKER
@@ -650,7 +689,7 @@ def install(reset: bool = False) -> dict[str, Any]:
     with _state.lock:
         if _state.install_thread and _state.install_thread.is_alive():
             return dict(_state.install)
-        if is_installed() and not reset:
+        if is_installed() and not reset and not missing_dependencies():
             _state.install.update(
                 {
                     "state": "ready",
@@ -661,9 +700,10 @@ def install(reset: bool = False) -> dict[str, Any]:
                 }
             )
             return dict(_state.install)
-        if not missing_dependencies():
+        if not set(missing_dependencies()) & _TORCH_ONLY:
             # Ensure the model dir exists before the thread reports progress.
             MODEL_DIR.mkdir(parents=True, exist_ok=True)
+            _state.install.update({"state": "downloading", "error": None, "message": "Preparing…"})
             _state.install_thread = threading.Thread(
                 target=_install_worker,
                 args=(reset,),

@@ -5,7 +5,8 @@
 
 They are other people's work and not part of this program's source. Every file is
 taken from one fixed revision and kept only if it is byte for byte the one that
-was measured. Nothing of yours is sent. The app never starts this by itself; without
+was measured. Nothing of yours is sent. The app never starts this by itself: backend/parts.py
+calls it after a yes in the launcher or a press of the button in Settings. Without
 the models Tesseract reads the pages. An existing folder is never written over.
 """
 from __future__ import annotations
@@ -113,7 +114,7 @@ def main() -> None:
     if "--yes" not in sys.argv[1:] and input("Fetch them now? (y/N) ").strip().lower() not in {"y", "yes"}:
         raise SystemExit("Nothing was fetched.")
     fetch(MODEL_DIR)
-    print("Done. Start MangaVerseAI again; it also needs: pip install -r backend/requirements-tts.txt")
+    print("Done. Start MangaVerseAI again.")
 
 
 if __name__ == "__main__":

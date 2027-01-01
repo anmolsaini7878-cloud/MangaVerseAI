@@ -29,8 +29,14 @@ versions change.
 | google-genai (optional AI, your own key) | Apache-2.0 |
 | certifi | MPL-2.0 |
 | misaki (its English word list) | Apache-2.0 |
+| onnxruntime | MIT |
 
-External program: **Tesseract OCR** (Apache-2.0), installed separately by the user.
+External programs, installed by the user or by the launcher after a yes (winget): **Tesseract OCR** (Apache-2.0), Python (PSF), Node.js (MIT),
+Microsoft Visual C++ Redistributable (Microsoft's terms).
+
+## OCR language data (`models/tessdata/`, not in the repository)
+Official data of the Tesseract project, `tessdata_best` and `tessdata_fast` 4.1.0, **Apache-2.0**, fetched from github.com/tesseract-ocr. List with
+checksums: `docs/MODELS.md`.
 
 ## Optional — models of the line reader (`models/line_ocr/`, not in the repository)
 | Model | Source (exact revision in `models/line_ocr/SOURCE.json`) | Licence |
@@ -40,8 +46,8 @@ External program: **Tesseract OCR** (Apache-2.0), installed separately by the us
 | Korean PP-OCRv6 small reader | huggingface.co/Beeam9/korean-ppocrv6-small-rec | Apache-2.0 (as its author states; training data not listed) |
 | pg-ocr-devanagari-v1, Hindi reader | huggingface.co/loay/pg-ocr-devanagari-v1 | Apache-2.0 (as its author states; training data not listed) |
 
-The manga models were tuned by their author on the **Manga109-s** research dataset. They are fetched by the user with
-`python -m backend.get_ocr_models`. Check that dataset's terms before any
+The manga models were tuned by their author on the **Manga109-s** research dataset. They are fetched on each user's own computer after a yes
+(`backend/parts.py`). Check that dataset's terms before any
 commercial use or redistribution of these files; they are not part of the program and must not be bundled without that check.
 
 Test pages (not in the repository): *Pepper&Carrot* by David Revoy, CC BY 4.0, www.peppercarrot.com; used only to measure OCR.

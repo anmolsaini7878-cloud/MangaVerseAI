@@ -14,8 +14,10 @@ no crash reports and no update check.
 | Web page → backend | `127.0.0.1` (your computer) | always | everything you do in the app | no, this is the app |
 | Backend → Google Gemini | `generativelanguage.googleapis.com` | only with your own key, for AI narration, translation, questions, "Meaning" | text; page pictures only after you allowed it in Settings → Privacy | yes: no key, or Gemini off |
 | Backend → xAI (Grok) | `api.x.ai` | only if you add a Grok key and switch it on (off by default) | what you ask it | yes, off by default |
-| Backend → Hugging Face | `huggingface.co` | only when you press the button that installs the Mithi voice | the download request, nothing of yours | yes |
-| Command `backend.get_ocr_models` → Hugging Face | `huggingface.co` | only when you run it yourself and say yes | the download request, nothing of yours | yes |
+| App → GitHub | `raw.githubusercontent.com` | only after your yes in the launcher or the button in Settings: OCR language data | the download request, nothing of yours | yes |
+| App → Hugging Face | `huggingface.co` | the same way: comic line reader, Mithi voice | the download request, nothing of yours | yes |
+| Installation → Python, npm | `pypi.org`, `registry.npmjs.org` | first start, after an update, and for the Mithi voice | the download request | no (voice: yes) |
+| Launcher → winget | Microsoft's package source and the publisher of the program | only after your yes: Python, Node.js, Tesseract, Visual C++ Redistributable | the download request (Microsoft's own terms) | yes, install them by hand |
 | Browser voices | the browser maker (for example Microsoft) | only if you choose a voice marked "online" | the text being read aloud | yes: a voice marked "offline", or Mithi |
 | Extension → backend | `127.0.0.1` | only when you press Capture | the chapter you are reading | yes, optional |
 | Extension → the comic site you are on | that site | only when you press Capture | requests for that page's pictures | yes, optional |

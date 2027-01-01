@@ -1,0 +1,49 @@
+# A new person's first start on a fresh Windows without Tesseract: only the launcher, then
+# every OCR language and the offline voice for real. About 650 MB are fetched from the
+# publishers, so it runs only when the installation itself changed, or by hand. No secrets.
+name: clean install
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["RUN_MANGAVERSE.ps1", "START_MANGAVERSE.cmd", "backend/parts.py", "backend/get_ocr_models.py", "backend/mithi_service.py", "backend/requirements*.txt", "frontend/package-lock.json", "tests/check_clean_install.py", ".github/workflows/clean-install.yml"]
+permissions:
+  contents: read
+jobs:
+  first-start:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: First start, check, second start
+        shell: powershell
+        run: |
+          if (Get-Command tesseract -ErrorAction SilentlyContinue) { throw "This Windows already has Tesseract" }
+          function Start-App([string]$log) {
+            $p = Start-Process powershell -ArgumentList "-NoProfile","-ExecutionPolicy","Bypass","-File",".\RUN_MANGAVERSE.ps1","-Yes","-NoBrowser" -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+            for ($i = 0; $i -lt 1500; $i++) {
+              if ((Test-Path $log) -and (Select-String -Path $log -SimpleMatch "MangaVerse AI is running" -Quiet)) { return $p }
+              if ($p.HasExited) { break }
+              Start-Sleep 1
+            }
+            Get-Content $log, "$log.err" -Tail 80; throw "The app did not start"
+          }
+          function Stop-App($p) { taskkill /PID $p.Id /T /F | Out-Null; Start-Sleep 3 }
+          $p = Start-App "first.log"
+          Get-Content first.log | Select-String -NotMatch "Collecting|Downloading|MB of about|Using cached"
+          $env:PYTHONUTF8 = "1"
+          .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173
+          $bad = $LASTEXITCODE
+          Stop-App $p
+          if ($bad) { exit 1 }
+          $p = Start-App "second.log"
+          Get-Content second.log
+          if (Select-String -Path second.log -Pattern "Installing|OCR language|Comic line reader:" -Quiet) { throw "The second start installed something again" }
+          if (((Invoke-WebRequest http://127.0.0.1:5173/api/library -UseBasicParsing).Content) -notmatch "manga_id") { throw "The books are gone after a restart" }
+          Stop-App $p
+          git status --porcelain

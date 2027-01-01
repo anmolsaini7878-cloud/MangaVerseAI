@@ -14,6 +14,7 @@ import re
 import subprocess
 import time
 from functools import lru_cache
+from pathlib import Path
 
 import pytesseract
 from PIL import Image
@@ -30,11 +31,15 @@ _LANG_TOKEN = re.compile(r"^[a-zA-Z]{3,}(?:_[a-zA-Z]+){0,2}$")  # eng, jpn_vert,
 
 def _use_local_tessdata() -> str | None:
     """Point this process's Tesseract at the project-local tessdata folder, if
-    it is usable and the user has not chosen a TESSDATA_PREFIX themselves."""
-    if os.environ.get("TESSDATA_PREFIX"):
-        return None
+    it is usable. A TESSDATA_PREFIX of the computer (some installers set one) is
+    respected when that folder has every language this one has; otherwise languages
+    that are installed here would be missing. Changed for this process only."""
     try:
         if (LOCAL_TESSDATA_DIR / "eng.traineddata").is_file():
+            theirs = os.environ.get("TESSDATA_PREFIX")
+            if theirs and Path(theirs) != LOCAL_TESSDATA_DIR and all(
+                    (Path(theirs) / p.name).is_file() for p in LOCAL_TESSDATA_DIR.glob("*.traineddata")):
+                return None
             os.environ["TESSDATA_PREFIX"] = str(LOCAL_TESSDATA_DIR)
             return str(LOCAL_TESSDATA_DIR)
     except OSError:
@@ -47,6 +52,14 @@ LOCAL_TESSDATA_IN_USE = _use_local_tessdata()
 # page is in is still told by the original models (measured 28 Dec: reading is as
 # accurate with the copies (except Chinese, see quick_run), but 3 of 112 pages were told less well).
 QUICK_MODELS = quick_models.converted(LOCAL_TESSDATA_DIR) if LOCAL_TESSDATA_IN_USE else frozenset()
+
+
+def use_new_data() -> None:
+    """Language data was added while the app runs (parts.py): use it from now on."""
+    global LOCAL_TESSDATA_IN_USE, QUICK_MODELS
+    LOCAL_TESSDATA_IN_USE = _use_local_tessdata()
+    QUICK_MODELS = quick_models.converted(LOCAL_TESSDATA_DIR) if LOCAL_TESSDATA_IN_USE else frozenset()
+    clear_language_cache()
 
 
 def quick_run(lang: str, config: str = "") -> tuple[str, str]:
@@ -277,7 +290,7 @@ def cannot_read(lang: str | None, available: tuple[str, ...]) -> str | None:
         return None
     name = _OWN_LETTERS[tokens[0]]
     return (f"The {name} text recognition data ({tokens[0]}.traineddata) is not installed for Tesseract, so this page's text "
-            "cannot be read. Nothing is shown instead of wrong letters. How to add it: README, \"OCR\".")
+            "cannot be read. Nothing is shown instead of wrong letters. Get it in Settings, \"OCR Configuration\".")
 
 
 def _to_tesseract_image(image: Image.Image) -> Image.Image:

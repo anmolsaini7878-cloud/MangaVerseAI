@@ -14,7 +14,8 @@ folder that holds a library, models, logs or keys.
 Tests with a stand-in for Google prove the app's own behaviour, not that Google answers. Say so when you report results.
 
 ## 2. A new person's first start
-- [ ] Start with `RUN_MANGAVERSE.ps1` under an account that never used the app: the library is empty and no key is set.
+- [ ] The workflow "clean install" on GitHub is green: a fresh Windows, only the launcher, real OCR in every language (`tests/check_clean_install.py`).
+- [ ] Start with `START_MANGAVERSE.cmd` under an account that never used the app: the library is empty and no key is set.
 - [ ] Import a file of your own making, close, start again: it is still there.
 - [ ] Nothing was written into the program folder (`git status` is clean).
 - [ ] Update from the version before, as in `docs/UPDATING.md`: books, places and settings are still there.

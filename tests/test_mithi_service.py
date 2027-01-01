@@ -139,7 +139,7 @@ class EnglishStoryHindiVoiceTests(unittest.TestCase):
 
 class MithiInstallTests(unittest.TestCase):
     def test_install_is_idempotent_when_complete(self) -> None:
-        with mock.patch.object(m, "is_installed", return_value=True):
+        with mock.patch.object(m, "is_installed", return_value=True), mock.patch.object(m, "missing_dependencies", return_value=[]):
             state = m.install()
         self.assertEqual(state["state"], "ready")
         self.assertEqual(state["percent"], 100.0)

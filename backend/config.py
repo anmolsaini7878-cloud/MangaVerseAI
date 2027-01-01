@@ -29,7 +29,7 @@ AUDIO_DIR: Path = DATA_DIR / "audio"
 MANGA_DIR: Path = DATA_DIR / "manga"
 
 APP_NAME = "MangaVerse AI"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 
 # Hard limit for uploaded PDFs (bytes). Override with MANGAVERSE_MAX_UPLOAD_BYTES.
 MAX_UPLOAD_BYTES: int = int(os.environ.get("MANGAVERSE_MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)))

@@ -189,6 +189,11 @@ if (run("settings")) {
   await act("Settings: a model verified", () => b.evaluate(`(${VERIFY}.click(), true)`), "POST", /\/verify-model$/, /verified/i, { ms: 40000 });
   await set("#vision-manga", book);
   await act("Settings: one page's picture is looked at", () => press(/^Test vision$/), "POST", /\/test-vision$/, /Vision verified/, { ms: 40000, saved: async () => (await J("/__e2e/asked")).some((x) => x.pictures === 1) });
+  // (The download itself: tests/test_parts.py and the workflow "clean install". Here the server refuses, so nothing is fetched.)
+  await until(`!!document.querySelector("[data-testid=parts-panel]")`);
+  if (!(await b.evaluate(`!!document.querySelector("[data-testid=parts-install]")`))) ok("Settings: every part is there, so nothing is offered", await b.evaluate(`document.querySelectorAll("[data-testid=parts-panel] [data-installed=true]").length === 3`));
+  else { await refuse("POST", "/api/parts/install");
+    await act("Settings: missing parts that cannot be fetched are said, and can be tried again", () => click("[data-testid=parts-install]"), "POST", /\/parts\/install$/, `!!document.querySelector("[data-testid=parts-panel] [role=alert]") && !document.querySelector("[data-testid=parts-install]").disabled`, { status: 500 }); }
   if (process.env.E2E_NO_VOICE_PACKAGES) console.log("SKIP Settings: the voice model cannot be fetched without internet, and that is said: the optional voice packages are not installed");
   else await act("Settings: the voice model cannot be fetched without internet, and that is said", () => press(/^(Download model|Retry download)/), "POST", /\/mithi\/install$/, `!!${btn(/^Retry download/)}`, { ms: 60000 });
   await refuse("PUT", "gemini_api_key$");

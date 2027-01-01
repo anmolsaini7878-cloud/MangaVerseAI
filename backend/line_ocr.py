@@ -88,6 +88,16 @@ def available() -> bool:
     return switched_on() and _broken is None and np is not None and importlib.util.find_spec("onnxruntime") is not None and all((MODEL_DIR / f).is_file() for fs in FILES.values() for f in (*fs, "SHA256SUMS"))
 
 
+def look_again() -> None:
+    """The models were just fetched (parts.py)."""
+    global _broken
+    with _lock:
+        _broken = None
+        _checked.clear()
+        _models.clear()
+        _pages.clear()
+
+
 def supports(lang: str | None) -> bool:
     toks = [t for t in re.split(r"[+,\s]+", (lang or "").lower()) if t]
     return bool(toks) and all(t.replace("_vert", "") in SUPPORTED for t in toks)

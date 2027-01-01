@@ -170,8 +170,8 @@ call it.
   - Source: official `tessdata_best` (Apache-2.0), downloaded over HTTPS from GitHub.
   - Each file's git blob SHA was checked against the GitHub API before install.
   - Stored project-locally in `models/tessdata/` (git-ignored).
-  - The backend sets `TESSDATA_PREFIX` only inside its own process, and only when the user
-    has not set it. Nothing in Program Files, the registry or system environment was changed.
+  - The backend sets `TESSDATA_PREFIX` only inside its own process (since 2.1.0 also when the computer has one
+    whose folder lacks these languages). Nothing in Program Files, the registry or system environment was changed.
   - Language codes are still validated (`^[a-zA-Z]{3,}(_[a-zA-Z]+)?$`, then checked against
     `--list-langs`) before reaching Tesseract.
 - **First local git commit.** Scanned first; nothing matched:

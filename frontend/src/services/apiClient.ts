@@ -375,7 +375,27 @@ export async function getOcrModels(): Promise<{ installed: string[]; unusable: s
   return asJson(await request("/api/ocr/models"));
 }
 
-/** Languages actually installed in the local Tesseract build. */
+/** The parts that are not in the source: OCR data, the comic line reader, the offline voice (backend/parts.py). */
+export interface AppPart {
+  id: string; title: string; what: string; licence: string; source: string;
+  installed: boolean; download_bytes: number; missing: string[]; problem: string | null;
+}
+export interface PartsJob {
+  state: "idle" | "running" | "done" | "error" | "stopped";
+  part: string | null; message: string; bytes_done: number; bytes_total: number; errors: Record<string, string>;
+}
+export interface PartsStatus { parts: AppPart[]; complete: boolean; tesseract: boolean; job: PartsJob }
+
+export async function getParts(): Promise<PartsStatus> {
+  return asJson(await request("/api/parts"));
+}
+export async function installParts(parts: string[]): Promise<PartsJob> {
+  return asJson(await request("/api/parts/install", { method: "POST", body: { parts } }));
+}
+export async function cancelParts(): Promise<PartsJob> {
+  return asJson(await request("/api/parts/cancel", { method: "POST" }));
+}
+
 /** The book's source language (see backend/book_language.py). */
 export async function getBookLanguage(mangaId: string): Promise<import("../lib/bookLanguage").BookLanguageState> {
   return asJson(await request(`/api/library/${encodeURIComponent(mangaId)}/language`));

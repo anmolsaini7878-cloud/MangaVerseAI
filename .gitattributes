@@ -9,3 +9,5 @@
 *.zip binary
 *.traineddata binary
 *.onnx binary
+# Windows reads start files line by line with its own line ends
+*.cmd text eol=crlf

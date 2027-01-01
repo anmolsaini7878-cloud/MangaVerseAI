@@ -11,6 +11,7 @@ pypdf>=4.0
 pypdfium2>=4.0
 pillow>=10.0
 pytesseract>=0.3.10
+onnxruntime>=1.18     # computes the comic line reader (MIT); its models are fetched by the launcher or in Settings
 numpy>=1.26           # page analysis and the voice service; the app does not start without it
 tzdata>=2024.1        # Windows has no time zone list of its own (Google counts free requests by Pacific time)
 markdown-it-py>=3.0   # Markdown books (pure Python, MIT); every other book format uses only the standard library
@@ -22,4 +23,4 @@ misaki>=0.9           # only its English word list (Apache-2.0): names and mixed
 # Settings and stored with Windows DPAPI; they are never committed to the repo.
 google-genai>=1.0
 
-# Tesseract language data (eng, hin) is installed on the machine, NOT pip-installed.
+# Tesseract itself and the OCR language data are not Python packages: the launcher offers to install them.

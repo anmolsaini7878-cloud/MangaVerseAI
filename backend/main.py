@@ -723,6 +723,32 @@ def ocr_models() -> dict[str, list[str]]:
     return page_language.model_status()
 
 
+@app.get("/api/parts")
+def parts_status() -> dict[str, Any]:
+    """The parts that are not in the source (OCR data, line reader, offline voice): there or not. Fetches nothing."""
+    from . import parts
+
+    return parts.status()
+
+
+@app.post("/api/parts/install")
+def parts_install(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Fetch the named parts in the background, from their publishers, checked (backend/parts.py)."""
+    from . import parts
+
+    names = payload.get("parts")
+    if not isinstance(names, list) or not names or any(n not in parts.ORDER for n in names if isinstance(n, str)) or not all(isinstance(n, str) for n in names):
+        raise HTTPException(status_code=422, detail=f"parts must be a list with some of: {', '.join(parts.ORDER)}")
+    return parts.start(names)
+
+
+@app.post("/api/parts/cancel")
+def parts_cancel() -> dict[str, Any]:
+    from . import parts
+
+    return parts.cancel()
+
+
 @app.get("/api/ocr/max-pages", include_in_schema=True)
 def ocr_max_pages() -> dict[str, int]:
     return {"max_ocr_pages_per_request": MAX_IMPORT_FILES}

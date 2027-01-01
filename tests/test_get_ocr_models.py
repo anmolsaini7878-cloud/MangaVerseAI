@@ -56,7 +56,10 @@ class GetModels(unittest.TestCase):
 
     def test_nothing_in_the_app_starts_it(self):
         here = Path(g.__file__).parent
-        self.assertEqual([p.name for p in here.glob("*.py") if p.name != "get_ocr_models.py" and "get_ocr_models" in p.read_text(encoding="utf-8")], [])
+        users = [p.name for p in here.glob("*.py") if p.name != "get_ocr_models.py" and "get_ocr_models" in p.read_text(encoding="utf-8")]
+        self.assertEqual(users, ["parts.py"])  # fetches only after a yes or a press of the button:
+        calls = [f"{p.name}: {x.strip()}" for p in here.glob("*.py") for x in p.read_text(encoding="utf-8").splitlines() if "parts.start(" in x or "parts.get(" in x]
+        self.assertEqual(calls, ["main.py: return parts.start(names)"])
 
 
 if __name__ == "__main__":

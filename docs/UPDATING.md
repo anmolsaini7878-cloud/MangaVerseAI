@@ -23,19 +23,17 @@ No step below touches the second one.
 ```powershell
 cd MangaVerseAI
 git pull --ff-only
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-cd frontend; npm ci; cd ..
-powershell -ExecutionPolicy Bypass -File .\RUN_MANGAVERSE.ps1
+.\START_MANGAVERSE.cmd
 ```
 
-If you use the offline voice or the better OCR, also install `backend\requirements-tts.txt` again.
+The launcher sees that the lists of packages changed and installs what is new. Models that are there are not fetched again.
 
 ## If you unpacked a ZIP
 
 1. Rename the old program folder, for example to `MangaVerseAI-old`.
 2. Unpack the new version to **the same place and name** as before. The library belongs to that place, so it is found again.
-3. Move `models` from the old folder to the new one, if you had downloaded voices or OCR models.
-4. Do the installation lines of the README ("Setup"), then start.
+3. Move `models` from the old folder to the new one; otherwise the OCR data and the voice are fetched again.
+4. Double-click `START_MANGAVERSE.cmd`.
 5. When everything works, delete `MangaVerseAI-old`.
 
 Unpacked somewhere else while the old folder still exists, the new copy starts with an empty library of its own, so that two copies never write

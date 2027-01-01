@@ -10,9 +10,9 @@ export const languagesWithoutData = (installed: string[]): string[] =>
 
 export function whyNothingRead(installed: string[] | null): string {
   if (installed && !installed.length)
-    return 'No text was recognised, because Tesseract, the free program that reads the text in pictures, is not on this computer. Install Tesseract 5 (README, "Setup"), start MangaVerseAI again and use "Re-run OCR" on the book in the Library.';
+    return 'No text was recognised, because Tesseract, the free program that reads the text in pictures, is not on this computer. Install Tesseract 5 (the launcher RUN_MANGAVERSE.ps1 offers it at the next start), then use "Re-run OCR" on the book in the Library.';
   const missing = installed ? languagesWithoutData(installed) : [];
   return "No text was recognised on these pages. " + (missing.length
-    ? `This computer has no text recognition data for ${missing.join(", ")}: if the lettering is in one of these, add its data (README, "OCR") and use "Re-run OCR" on the book in the Library.`
+    ? `This computer has no text recognition data for ${missing.join(", ")}: if the lettering is in one of these, get it in Settings, "OCR Configuration", and use "Re-run OCR" on the book in the Library.`
     : "If they have lettering, choose its language in OCR & Correction and read them again.");
 }

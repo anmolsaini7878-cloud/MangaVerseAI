@@ -16,6 +16,7 @@ import { GeminiTestCard } from "../components/GeminiTestCard";
 import { ONBOARDING_EVENT } from "../components/OnboardingWizard";
 import { APP_LANGUAGES, isAppLanguage, LANGUAGE_INFO } from "../lib/languages";
 import { useLanguage } from "../contexts/LanguageContext";
+import { PartsPanel } from "../components/PartsPanel";
 import { installedLine, settingsOcrOptions, settingsOcrValue } from "../lib/ocrLanguages";
 import DevicesPanel from "../components/DevicesPanel";
 import BackupPanel from "../components/BackupPanel";
@@ -242,6 +243,8 @@ export function SettingsPage() {
   // OCR languages actually installed (Tesseract), so only those are offered.
   const [ocrInstalled, setOcrInstalled] = useState<string[]>([]);
   const [ocrUnusable, setOcrUnusable] = useState<string[]>([]);
+  const [partsSeen, setPartsSeen] = useState(0);
+  const partsChanged = useCallback(() => { setPartsSeen((n) => n + 1); void loadMithi(); }, [loadMithi]);
   useEffect(() => {
     let cancelled = false;
     getOcrLanguages()
@@ -250,7 +253,7 @@ export function SettingsPage() {
       .then((r) => { if (!cancelled) setOcrUnusable(r.unusable || []); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, []);
+  }, [partsSeen]);
 
   useEffect(() => {
     if (mithi?.install?.state !== "downloading") return;
@@ -625,6 +628,7 @@ export function SettingsPage() {
         <p className="text-xs text-ink-500">
           A page is read once and its text is kept, with your corrections. To read a page again, use OCR &amp; Correction.
         </p>
+        <PartsPanel onChanged={partsChanged} />
       </Section>
 
       {/* 4. Narration */}
@@ -740,13 +744,13 @@ export function SettingsPage() {
           )}
           {mithi?.missing_dependencies?.length ? (
             <p className="mt-1 text-red-300">
-              Missing Python packages: {mithi.missing_dependencies.join(", ")}
+              Missing Python packages: {mithi.missing_dependencies.join(", ")}. The button below installs them too; two are under the GPL-3.0.
             </p>
           ) : null}
-          {!mithi?.installed && mithi?.install?.state !== "downloading" && (
+          {(!mithi?.installed || Boolean(mithi.missing_dependencies?.length)) && mithi?.install?.state !== "downloading" && (
             <button
               onClick={() => void startMithiInstall()}
-              disabled={mithiBusy || Boolean(mithi?.missing_dependencies?.length)}
+              disabled={mithiBusy}
               className="mt-2 rounded bg-shu-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-shu-500 disabled:opacity-50"
             >
               {mithi?.install?.state === "error" ? "Retry download" : `Download model (≈${Math.round((mithi?.download_bytes_total ?? 435e6) / 1e6)} MB)`}

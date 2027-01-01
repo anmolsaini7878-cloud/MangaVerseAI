@@ -11,7 +11,7 @@ test("a story without one word is not told as finished", () => {
 test("it names the languages that cannot be recognised here", () => {
   assert.deepEqual(languagesWithoutData(["eng", "hin"]), ["Japanese", "Korean", "Chinese", "Spanish"]);
   assert.deepEqual(languagesWithoutData(["eng", "hin", "jpn", "kor", "chi_tra", "spa"]), []);
-  assert.match(whyNothingRead(["eng", "hin"]), /Korean.*README/);
+  assert.match(whyNothingRead(["eng", "hin"]), /Korean.*Settings/);
   assert.match(whyNothingRead([]), /Install Tesseract 5/);
-  assert.doesNotMatch(whyNothingRead(null), /README/);
+  assert.doesNotMatch(whyNothingRead(null), /Settings/);
 });

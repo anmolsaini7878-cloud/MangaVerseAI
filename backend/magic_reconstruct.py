@@ -1059,8 +1059,8 @@ def chapter_info(title: str, heading: str | None, source_url: str | None) -> dic
             out["chapter_number"] = m.group(1) or m.group(2)
             break
     # The series is the title's own name for it, decided with the site name and
-    # "Read" ignored ("Read Episode 2 - Lantern Harbor King | Tappytoon" is Tomb
-    # Raider King, not "Read"); unclear titles leave it unknown.
+    # "Read" ignored ("Read Episode 2 - Lantern Harbor King | Tappytoon" is Lantern
+    # Harbor King, not "Read"); unclear titles leave it unknown.
     found = parse_series(title, heading, source_url)
     out["series"] = _clean(found["series"]) if found["series"] else None
     # The parser knows list numbers ("156. Ep. 27 …" is episode 156, 20 Dec).

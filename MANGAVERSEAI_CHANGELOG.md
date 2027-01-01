@@ -2,6 +2,17 @@
 
 ## [Unreleased] — master build (started 2026-12-06)
 
+### 2027-01-01, a complete installation from the first start (2.1.0)
+
+- **The first start sets everything up** (`START_MANGAVERSE.cmd` or `RUN_MANGAVERSE.ps1`): after a yes it installs what is missing of Python, Node.js,
+  Tesseract and the Visual C++ Redistributable, makes `.venv`, and installs the packages. After an update it installs what changed by itself.
+- **OCR in all languages without searching for files**: English, Hindi, Japanese (also vertical), Korean, Chinese (both, also vertical) and Spanish data, the comic
+  line reader and the offline voice are fetched from their publishers (`backend/parts.py`), in fixed versions, checked by SHA-256. A broken download goes on where it stopped.
+  The same in Settings → OCR Configuration, with progress and Stop; used at once, without a restart. Until now a new installation read only English and Hindi.
+- The Mithi voice's files had no fixed version and seven of them no checksum; now all have both. Its button also installs its Python packages.
+- A `TESSDATA_PREFIX` of the computer whose folder lacks languages no longer hides the installed ones.
+- List of all models: `docs/MODELS.md`. New check on GitHub: a fresh Windows installs the app and reads every language for real.
+
 ### 2026-12-31, first public version (2.0.0)
 
 - **Your library is outside the program folder now**: `%LOCALAPPDATA%\MangaVerseAI\library` (`backend/data_location.py`). An update cannot touch it, each Windows

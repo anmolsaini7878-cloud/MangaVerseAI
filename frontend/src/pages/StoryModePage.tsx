@@ -967,7 +967,7 @@ export function StoryModePage({ mangaId, chapterId }: StoryModePageProps) {
                   </div>
                   {mithiStatus?.missing_dependencies?.length ? (
                     <div className="mt-1 text-red-300">
-                      Missing Python packages: {mithiStatus.missing_dependencies.join(", ")}
+                      Missing Python packages: {mithiStatus.missing_dependencies.join(", ")}. The button below installs them too; two are under the GPL-3.0.
                     </div>
                   ) : null}
                   {mithiInstallState === "downloading" && (
@@ -991,10 +991,10 @@ export function StoryModePage({ mangaId, chapterId }: StoryModePageProps) {
                   {mithiInstallState === "error" && (
                     <div className="mt-1 text-red-300">{mithiStatus?.install.error}</div>
                   )}
-                  {!mithiStatus?.installed && mithiInstallState !== "downloading" && (
+                  {(!mithiStatus?.installed || Boolean(mithiStatus.missing_dependencies?.length)) && mithiInstallState !== "downloading" && (
                     <button
                       onClick={() => void installMithi(false)}
-                      disabled={installing || Boolean(mithiStatus?.missing_dependencies?.length)}
+                      disabled={installing}
                       className="mt-2 w-full rounded bg-shu-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-shu-500 disabled:opacity-50"
                       title="Downloads the voice model into the app's models folder. Only when you ask."
                     >

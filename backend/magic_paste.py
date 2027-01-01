@@ -1668,7 +1668,7 @@ def _unsure_note(found: dict[str, Any]) -> str:
     missing = [names[m] for m in found.get("missing_models") or [] if m in names]
     return ("no text could be recognised with certainty in this picture, so nothing is read out rather than wrong letters"
             + (f". The text recognition data for {', '.join(missing)} is not installed: a picture in "
-               f"{'one of these languages' if len(missing) > 1 else 'that language'} cannot be read without it (README, \"OCR\")"
+               f"{'one of these languages' if len(missing) > 1 else 'that language'} cannot be read without it (Settings, \"OCR Configuration\")"
                if missing else ""))
 
 

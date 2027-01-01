@@ -119,7 +119,7 @@ def host_only(method: str, path: str) -> bool:
         if key in ("gemini_api_key", "grok_api_key", "consent_mode", "gemini_enabled",
                    "grok_enabled", "gemini_model"):
             return True
-    if path.startswith("/api/tts/mithi/install") or path == "/api/tts/mithi/benchmark":
+    if path.startswith(("/api/tts/mithi/install", "/api/parts/")) or path == "/api/tts/mithi/benchmark":
         return True
     if path.startswith(("/api/backup/import", "/api/backup/full")):
         return True  # the whole library, and replacing it

@@ -14,7 +14,10 @@
   - The program stays in its own folder; your library, settings and logs are in your own data folder
     (Windows: %LOCALAPPDATA%\MangaVerseAI). No global config changes. No security changes.
   - Starts without any key or account. No paid APIs, no Ollama/local LLM.
-  - Requires: Python 3.11 venv (.venv), Node.js + npm, local Tesseract 5.x (optional for OCR).
+  - The first start sets everything up: it offers to install what is missing (Python 3.11, Node.js, Tesseract,
+    with winget, the installer of Windows), makes the app's own Python folder (.venv), installs the packages, and
+    offers the OCR languages, the comic line reader and the offline voice. Nothing is installed without a yes.
+  - -Yes answers every question with yes; -SkipInstall asks and installs nothing.
 #>
 [CmdletBinding()]
 param(
@@ -24,6 +27,7 @@ param(
     [int]$StartupTimeoutSec = 60,
     [switch]$NoBrowser,
     [switch]$SkipInstall,
+    [switch]$Yes,
     # Optional private LAN access for phones/tablets. Also enabled automatically
     # when "Allow devices on my Wi-Fi" is switched on in Settings -> Devices.
     # The backend ALWAYS stays on 127.0.0.1; only the web app is exposed and
@@ -45,6 +49,44 @@ function Write-Info($msg)  { Write-Host "[MangaVerse] $msg" -ForegroundColor Cya
 function Write-Ok($msg)    { Write-Host "[MangaVerse] $msg" -ForegroundColor Green }
 function Write-Warn2($msg) { Write-Host "[MangaVerse] $msg" -ForegroundColor Yellow }
 function Write-Err($msg)   { Write-Host "[MangaVerse] $msg" -ForegroundColor Red }
+
+function Confirm-Yes([string]$question) {
+    if ($Yes) { return $true }
+    try { $a = Read-Host "[MangaVerse] $question [Y/n]" } catch { return $false }   # nobody can answer here
+    if ($null -eq $a) { return $false }                                                      # (the same, without an error)
+    return ($a.Trim() -match '^(y|yes)?$')
+}
+
+# One free program from the Windows package manager. winget checks the file's SHA-256;
+# Windows itself asks for permission where the program needs it.
+function Install-Program([string]$id, [string]$name, [string]$link) {
+    if ($SkipInstall) { return $false }
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Write-Warn2 "$name is missing. Install it from $link, then start again."
+        return $false
+    }
+    if (-not (Confirm-Yes "$name is missing. Install it now from its publisher (winget: $id)?")) { return $false }
+    & winget install --id $id --exact --source winget --accept-source-agreements --accept-package-agreements | Out-Host
+    # Programs installed a moment ago are found without a new window.
+    $env:Path = (@($env:Path) + @([Environment]::GetEnvironmentVariable("Path", "Machine"), [Environment]::GetEnvironmentVariable("Path", "User")) | Where-Object { $_ }) -join ";"
+    return $true
+}
+
+# What was installed last, told by the files that list it: an update installs what is new by itself.
+function Get-ListHash([string[]]$files) {
+    return (($files | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }) -join "-")
+}
+function Test-Stamp([string]$stamp, [string]$hash) {
+    return ((Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $hash))
+}
+
+function Find-Python311 {
+    try { $p = & py -3.11 -c "import sys; print(sys.executable)" 2>$null; if ($LASTEXITCODE -eq 0 -and $p) { return "$p".Trim() } } catch { }
+    foreach ($c in @((Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe"), (Join-Path $env:ProgramFiles "Python311\python.exe"))) {
+        if (Test-Path -LiteralPath $c) { return $c }
+    }
+    return $null
+}
 
 function Test-PortFree([int]$port) {
     try {
@@ -112,20 +154,34 @@ if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "backend\main.py"))) {
     exit 1
 }
 
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { [void](Install-Program "OpenJS.NodeJS.22" "Node.js 22" "https://nodejs.org") }
 foreach ($tool in @("node", "npm")) {
-    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Write-Err "$tool was not found. Install Node.js 22 or newer from https://nodejs.org, then open a new PowerShell window and start again."; exit 1 }
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Write-Err "$tool was not found. Install Node.js 22 or newer from https://nodejs.org, then start again."; exit 1 }
 }
-if (-not (Test-Path $VenvPython)) { 
-    Write-Err "First start: the app's own Python folder (.venv) does not exist yet. Run these two lines once, then start again:"
-    Write-Err "  py -3.11 -m venv `"$ProjectRoot\.venv`""
-    Write-Err "  & `"$VenvPython`" -m pip install -r `"$ProjectRoot\backend\requirements.txt`""
-    Write-Err "If 'py -3.11' is not known, install Python 3.11 from https://www.python.org first."
-    exit 1
- }
+if (-not (Test-Path $VenvPython)) {
+    if ($SkipInstall) { Write-Err "The app's own Python folder (.venv) is missing and -SkipInstall is set."; exit 1 }
+    $py = Find-Python311
+    if (-not $py) { [void](Install-Program "Python.Python.3.11" "Python 3.11" "https://www.python.org/downloads/windows/"); $py = Find-Python311 }
+    if (-not $py) { Write-Err "Python 3.11 (64-bit) was not found. Install it from https://www.python.org/downloads/windows/, then start again."; exit 1 }
+    Write-Info "First start: making the app's own Python folder (.venv)..."
+    & $py -m venv (Join-Path $ProjectRoot ".venv") | Out-Host
+    if (-not (Test-Path $VenvPython)) { Write-Err "The Python folder could not be made (see above)."; exit 1 }
+}
 
 # Confirm venv Python version 3.11
 $pyVer = & $VenvPython -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
 if ($pyVer -notmatch '^3\.11') { Write-Warn2 "venv Python is $pyVer (expected 3.11.x); continuing." }
+
+# Python packages: on the first start, and again only when an update changed the list.
+$reqFile = Join-Path $ProjectRoot "backend\requirements.txt"
+$reqStamp = Join-Path $ProjectRoot ".venv\mangaverse-packages.txt"
+$reqHash = Get-ListHash @($reqFile, (Join-Path $ProjectRoot "backend\requirements-tested.txt"))
+if (-not $SkipInstall -and -not (Test-Stamp $reqStamp $reqHash)) {
+    Write-Info "Installing the Python packages (the first time this takes a few minutes)..."
+    & $VenvPython -m pip install --disable-pip-version-check -r $reqFile | Out-Host
+    if ($LASTEXITCODE -eq 0) { Set-Content -LiteralPath $reqStamp -Value $reqHash -Encoding ASCII }
+    else { Write-Warn2 "Not every Python package could be installed (see above). Check the internet connection; the next start tries again." }
+}
 
 # Backend import smoke check (catches missing deps honestly; does NOT require PyMuPDF).
 # Executed with the project root as the working directory so the `backend`
@@ -160,13 +216,31 @@ $DataDir = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[
 $LogDir  = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[2]))
 Write-Info "Your library: $DataDir"
 
-# Frontend deps
-if (-not (Test-Path (Join-Path $FrontendDir "node_modules"))) {
+# Text recognition: Tesseract, a Microsoft library that a new Windows may lack, and the parts that
+# are not in the source (OCR languages, line reader, voice). The app also works without them.
+if (-not $SkipInstall) {
+    & $VenvPython -c "import sys; from backend.config import find_tesseract; sys.exit(0 if find_tesseract() else 3)"
+    if ($LASTEXITCODE -eq 3) { [void](Install-Program "UB-Mannheim.TesseractOCR" "Tesseract 5, the free program that reads the text in pictures," "https://github.com/UB-Mannheim/tesseract/wiki") }
+    if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\msvcp140.dll"))) {
+        [void](Install-Program "Microsoft.VCRedist.2015+.x64" "The Microsoft Visual C++ Redistributable, needed by the line reader and the offline voice," "https://aka.ms/vs/17/release/vc_redist.x64.exe")
+    }
+    $partArgs = @("-m", "backend.parts", "--ask-once")
+    if ($Yes) { $partArgs += "--yes" }
+    & $VenvPython @partArgs
+    if ($LASTEXITCODE -ne 0) { Write-Warn2 "Not every part could be fetched (see above); the app starts without it." }
+}
+
+# Frontend deps: on the first start, and again only when an update changed the list.
+$npmStamp = Join-Path $FrontendDir "node_modules\.mangaverse-packages.txt"
+$npmHash = Get-ListHash @((Join-Path $FrontendDir "package-lock.json"))
+$npmThere = Test-Path (Join-Path $FrontendDir "node_modules")
+if (-not $npmThere -or (-not $SkipInstall -and -not (Test-Stamp $npmStamp $npmHash))) {
     if ($SkipInstall) { Write-Err "frontend\node_modules missing and -SkipInstall set."; exit 1 }
     Write-Info "Installing frontend dependencies (npm ci)..."
     Push-Location $FrontendDir
     try { & npm ci; $npmOk = ($LASTEXITCODE -eq 0) } finally { Pop-Location }
     if (-not $npmOk) { Write-Err "The frontend parts could not be installed (see above). Check the internet connection and start again."; exit 1 }
+    Set-Content -LiteralPath $npmStamp -Value $npmHash -Encoding ASCII
 }
 
 # Ports

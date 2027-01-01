@@ -30,7 +30,7 @@ public-domain works. The app does not remove DRM and does not bypass logins or p
 
 - **Manga library** — import PDF, CBZ, ZIP, JPG, PNG, WebP (drag-and-drop + file picker); drag-and-drop upload with progress; file validation + size limits; safe local storage (UUID names, no path traversal); cover generation; chapter organization; delete with confirmation.
 - **Reader** — single-page, double-page, and vertical scrolling modes; next/prev + page jump; zoom + fit-to-screen; fullscreen; keyboard navigation; reading-direction (LTR/RTL); reading-progress autosave and resume-from-last-page; sharp page rendering; lazy page loading (not everything in memory).
-- **OCR engine** — OCR on this computer (English, Hindi, Japanese, Korean, Chinese, Spanish; see "OCR" for what each needs); OCR confidence scores; word-level bounding boxes; OCR progress; text selection; OCR correction interface; per-page reprocessing; cached extracted text. Honest errors when a language pack is missing.
+- **OCR engine** — OCR on this computer (English, Hindi, Japanese, Korean, Chinese, Spanish; the first start fetches the data for all of them); OCR confidence scores; word-level bounding boxes; OCR progress; text selection; OCR correction interface; per-page reprocessing; cached extracted text. Honest errors when a language pack is missing.
 - **Translation Studio** — side-by-side original/translated dialogue; source/target language selectors; editable translation; copy; per-page translation; translation history. Translation uses Google Gemini with your own key; without one it says "unavailable" and never makes a translation up.
 - **AI story understanding** — Manga Intelligence workspace: chapter summaries, character notes, story timeline, important events, conversation-based Q&A with source page references. Optional **Google Gemini** vision provider (free tier, opt-in, consent-gated); when none is configured it clearly shows "unavailable"; never fabricates story details, dialogue, or speaker identities; chapter context preserved per manga.
 - **Audio/narration** — read extracted or translated dialogue aloud; play/pause/stop; next/previous; speed control; voice selection; automatic progression; browser SpeechSynthesis where supported. Hindi/English voices detected from actual browser availability; clear message when narration unavailable.
@@ -103,8 +103,8 @@ renders the page and sends a PNG to `/api/ocr`. See "Limitations".
 - **pypdf** (PDF; pure Python — replaces PyMuPDF)
 - Pillow
 - pytesseract (wrapper) + **local Tesseract 5.x binary** (not pip-installed)
-- Tesseract language data: `eng.traineddata`, `hin.traineddata`
-  (`hin` = official `tessdata_fast` model; installed in Tesseract's `tessdata`).
+- onnxruntime (computes the comic line reader)
+- OCR language data, line reader models and the offline voice are not in the repository; the launcher or Settings fetches them (`backend/parts.py`, list in [`docs/MODELS.md`](docs/MODELS.md))
 - pypdfium2 (real PDF page rasterization via local PDFium DLL, no network)
 - numpy, tzdata, markdown-it-py, misaki (only its English word list)
 - **Optional:** `google-genai` for Gemini vision (app runs without it)
@@ -122,33 +122,39 @@ renders the page and sends a PNG to `/api/ocr`. See "Limitations".
 
 ## Setup
 
-What you need first (all free):
+**Windows 10 or 11 (64-bit) with Chrome or Edge.**
 
-| Program | Where | Check in a new PowerShell window |
+1. On GitHub: **Code → Download ZIP**, then unpack it to a folder of your choice. Or `git clone https://github.com/anmolsaini7878-cloud/MangaVerseAI.git`.
+2. Double-click **`START_MANGAVERSE.cmd`** in that folder.
+
+The first start sets everything up and **asks before it installs anything**:
+
+| What | How | Size |
 |---|---|---|
-| Windows 10 or 11 | | |
-| Python 3.11 (64-bit) | <https://www.python.org/downloads/windows/> | `py -3.11 --version` |
-| Node.js 22 or newer, with npm | <https://nodejs.org> | `node --version` |
-| Tesseract 5, for OCR and for narrating pictures in Magic Copy-Paste (all else works without it) | <https://github.com/UB-Mannheim/tesseract/wiki> | see "Tesseract OCR" below |
-| Chrome or Edge | | |
+| Python 3.11, Node.js 22, Tesseract 5.4 and, where Windows lacks it, the Microsoft Visual C++ Redistributable | only what is missing, with `winget`, the installer that comes with Windows; Windows may ask for permission | |
+| Python and web packages | in the app's own folder (`.venv`, `frontend\node_modules`) | about 1 GB on disk |
+| OCR data for **English, Hindi, Japanese (also vertical), Korean, Chinese Simplified and Traditional, Spanish** | from the official Tesseract repositories | 123 MB |
+| The comic line reader (reads comic lettering much better) | from its authors on Hugging Face | 72 MB |
+| The offline Hindi/English voice (Mithi), asked separately | from its authors on Hugging Face; two of its Python packages are under the GPL-3.0 | 440 MB |
 
-Plan about 1 GB of free disk space for the app, more for your library and the optional models. Internet is needed
-for the installation, afterwards only for what you switch on yourself (Gemini, downloads). The folder can be anywhere. **Nothing global is modified. No security features are
-disabled.** No account, key or server is needed to start: the library is empty, and
-your data folder is created at the first start, on your computer only.
+Every model comes in one fixed version and is kept only when its checksum is right. An interrupted download goes on where it stopped at the next
+start. Sources, versions, licences and checksums: [`docs/MODELS.md`](docs/MODELS.md). If you answered "no", or something failed: **Settings → OCR
+Configuration → Get the missing parts**. Later starts take seconds and ask nothing.
+
+No account, key or server is needed: the library is empty, and your data folder is created at the first start, on your computer only.
+Windows settings, the security of Windows and an existing Tesseract are not changed. If `winget` is missing, the launcher names each program
+and its download page. Afterwards internet is needed only for what you switch on yourself (Gemini, online voices).
+
+<details><summary>The same by hand</summary>
 
 ```powershell
-git clone https://github.com/anmolsaini7878-cloud/MangaVerseAI.git   # or "Code -> Download ZIP" on GitHub, then unpack it
-cd MangaVerseAI
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt   # NOTE: pip.exe itself can be blocked by Application Control; use python -m pip
-# Frontend deps:
-cd frontend
-npm ci        # or: npm install
-cd ..
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt   # pip.exe itself can be blocked by Application Control; use python -m pip
+.\.venv\Scripts\python.exe -m backend.parts      # OCR languages, line reader, voice: says what comes from where, then asks
+cd frontend; npm ci; cd ..
 ```
 
-Then start it (see "Launch"). The first page is an empty library with a short welcome guide.
+</details>
 
 **First use of Gemini (optional):** 1. make a free key at <https://aistudio.google.com/apikey>; 2. open Settings → AI Provider,
 paste it and press **Save key**; 3. press **Test connection** (one small request to Google); 4. allow page pictures in Settings → Privacy if you want them narrated (without that,
@@ -162,32 +168,13 @@ Optional parts, each only if you want it:
   Settings → AI Provider. Nobody's key is included, and the app never asks for a paid one. Google's free tier
   allows only a limited number of requests per day, and Google sometimes answers "high demand" (503); the app
   then waits, says so, and goes on with what is ready.
-- **Offline Hindi/English voice (Mithi):** `.\.venv\Scripts\python.exe -m pip install -r backend\requirements-tts.txt`,
-  restart the app, then download the voice in Settings → Mithi (about 440 MB, from Hugging Face, only when you press it). Read the licence notes in that file (two parts are GPL).
-- **Better OCR for comics (recommended, about 72 MB):** `.\.venv\Scripts\python.exe -m pip install -r backend\requirements-tts.txt`,
-  then `.\.venv\Scripts\python.exe -m backend.get_ocr_models`. The command shows where each model comes from and its licence, asks,
-  and keeps only files that are exactly the ones that were measured. Without it Tesseract alone reads the pages, with clearly more mistakes.
-- **More OCR languages:** Japanese, Korean, Chinese and Spanish need their Tesseract data, see "OCR" below.
 - **Reading web pages (Magic Copy-Paste):** the Chrome extension in `extension/`, see `extension/README.md`.
-
-### Tesseract OCR
-Install **Tesseract 5.4** locally (e.g. `C:\Program Files\Tesseract-OCR`).
-The app finds it via `TESSERACT_CMD`, `PATH`, or common install dirs. Verify:
-
-```powershell
-& "C:\Program Files\Tesseract-OCR\tesseract.exe" --list-langs   # expect eng, hin
-```
-
-If `hin` is missing, add the official model
-(`https://github.com/tesseract-ocr/tessdata_fast/blob/main/hin.traineddata`,
-raw: `https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/hin.traineddata`)
-as `...\Tesseract-OCR\tessdata\hin.traineddata` (admin rights for `Program Files`;
-a normal data-file copy — **not** a security change). **Hindi OCR is only claimed
-where `hin` data exists AND a real test produces Hindi output** (see tests).
 
 ---
 
 ## Launch
+
+Double-click `START_MANGAVERSE.cmd`, or:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\RUN_MANGAVERSE.ps1
@@ -198,7 +185,7 @@ The launcher checks prerequisites, starts the backend
 waits for health, **opens your browser**, and on Ctrl+C / exit **shuts down both
 child processes cleanly** (`taskkill /T`). It says where your library is; logs are in `logs/` beside it.
 Options: `-NoBrowser`, `-BackendPort`, `-FrontendPort`, `-StartupTimeoutSec`,
-`-SkipInstall`, `-Lan`.
+`-SkipInstall` (installs and asks nothing), `-Yes` (answers every question with yes), `-Lan`.
 
 **Phones and tablets (optional, off by default).**
 1. Turn on Settings → Devices (without it phones are refused), then restart the launcher. It prints a URL such as `http://192.168.x.x:5173`.
@@ -249,29 +236,21 @@ inside the `uploads` folder of your data folder; no outside writes; no user data
 
 ## OCR
 
-- Engines, both on this computer: **Tesseract 5.4**, and, when its models are in `models/line_ocr/` and
-  `backend/requirements-tts.txt` is installed, a **line reader** (`backend/line_ocr.py`) that reads comic lettering much
-  better (`python -m backend.get_ocr_models` fetches them). Measurements, model sources and the off switch (`MANGAVERSE_LINE_OCR=0`): `docs/OCR_ACCURACY_28DEC.md`;
+- Engines, both on this computer: **Tesseract 5.4** and a **line reader** (`backend/line_ocr.py`) that reads comic lettering much
+  better. Measurements and the off switch (`MANGAVERSE_LINE_OCR=0`): `docs/OCR_ACCURACY_28DEC.md`;
   Korean, Hindi and drawn sounds: `docs/OCR_KOREAN_HINDI_28DEC.md`.
-- Languages: **English `eng`**, **Hindi `hin`** (combine as `eng+hin`), plus **Japanese `jpn`**,
-  **vertical Japanese `jpn_vert`**, **Chinese `chi_sim` / `chi_tra`** and **Spanish `spa`**
-  when their data is in the project-local folder `models/tessdata/` (see below), and **Korean `kor`**. Settings and
-  OCR Correction list only installed languages.
+- Languages: **English, Hindi, Japanese (horizontal and vertical), Korean, Chinese (Simplified and Traditional, also vertical), Spanish.** The first start
+  fetches the data for all of them, or Settings → OCR Configuration. Settings and OCR Correction list only what is really installed, and
+  Settings says which installed file cannot be opened.
 - **Automatic**: every page is read in the language found in its own lettering
   (`backend/page_language.py`, local); nothing has to be set. A choice for a page, a book or in Settings wins.
-- **Project-local language data:** if `models/tessdata/eng.traineddata` exists, the backend
-  points its own Tesseract at that folder (it sets `TESSDATA_PREFIX` in-process only; it never
-  changes Program Files or system settings). Put official `.traineddata` files there from
-  `https://github.com/tesseract-ocr/tessdata_best`, together with copies of your existing
-  `eng`, `hin` and `osd`. Delete the folder to go back to the Program Files data.
-  `MANGAVERSE_TESSDATA_DIR` overrides the location.
-- **Faster reading (optional):** `python -m backend.quick_models` writes the same models in a form Tesseract computes
-  faster to `models/tessdata_int/` (local, no download, about a minute). After changing `models/tessdata/` move that folder away and
-  run it again; without it, or when it does not match, the original models are used.
+- **Where the data is:** `models/tessdata/` in the program folder. The app points only its own Tesseract at it; Tesseract's own folder and the
+  system settings stay as they are. A `TESSDATA_PREFIX` of your computer is respected when that folder has all these languages.
+  `MANGAVERSE_TESSDATA_DIR` chooses another place. The same data in a form Tesseract computes faster is made beside it (`models/tessdata_int/`).
 - Verified on clean rendered samples (`tests/test_ocr_languages.py`). Accuracy on real comic pages: `docs/OCR_ACCURACY_28DEC.md`.
 - Scanned pages: no pypdf text → OCR embedded image (server) and/or PDF.js
   render → `/api/ocr`. **No cloud OCR.**
-- **Honesty:** Hindi OCR is claimed only because `hin` data is installed AND a
+- **Honesty:** a language whose data is missing is never read with another one's letters; the app says what is missing.
   real Hindi test page produces Hindi-script output (see `tests/test_ocr.py`).
   OCR accuracy on real-world scans is **not** guaranteed; results are shown
   exactly and marked `source: ocr`. **No text is invented.**
@@ -434,8 +413,9 @@ are reported as skipped. The browser suites need Chrome: `.\.venv\Scripts\python
 
 - **`pip.exe` blocked by Application Control** → use `.\.venv\Scripts\python.exe -m pip ...`. We never disable security.
 - **PyMuPDF `_mupdf.pyd` blocked** → not needed; pypdf replaces it. Nothing imports `fitz`/`pymupdf`.
-- **Tesseract not found** → install Tesseract 5.x; set `TESSERACT_CMD`; verify `--list-langs`.
-- **`hin` missing** → add official `hin.traineddata` to `tessdata` (admin copy; not a security change); re-run `--list-langs`. Hindi OCR is not claimed until tested.
+- **Tesseract not found** → start `START_MANGAVERSE.cmd` again: it offers to install it. Installed somewhere unusual: set `TESSERACT_CMD`.
+- **An OCR language or the voice is missing, or a download broke off** → Settings → OCR Configuration → "Get the missing parts" (it goes on where it stopped), or start again.
+- **The launcher does not ask for the missing parts any more** → you said no once; use Settings, or delete `models\not-now.txt`.
 - **Frontend can't reach backend** → backend on 127.0.0.1:8000; check `/api/health`; CORS allows the Vite origin.
 - **No voices** → check OS speech settings; some browsers need `voiceschanged`; nothing is faked.
 - **"No module named numpy" or "No time zone found"** → run `.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt` again.
