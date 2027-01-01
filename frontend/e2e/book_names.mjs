@@ -67,6 +67,9 @@ ok("the voice now uses the owner's spelling", spoken.includes("फंग यु�
 await put("narration_language", "en");
 await put("response_language", "en");
 const bookUrl = await b.evaluate("location.href");
+// From the beginning: otherwise it rightly goes on where Stop was pressed above, which depends on the computer's speed.
+await b.send("Page.navigate", { url: `${web}/library` });
+await fetch(`${web}/api/books/${new URL(bookUrl).pathname.split("/")[2]}/progress`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chapter: 0, paragraph: 0, client_ts: Date.now() }) });
 await b.send("Page.navigate", { url: bookUrl }); await sleep(2500);
 ok("book reopens", await waitFor(async () => (await txt()).includes("Fang Yue looked at the mountain")));
 if (!(await b.evaluate(`!!document.querySelector("[data-testid=book-names]")`))) await click("Say it");

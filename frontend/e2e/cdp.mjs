@@ -72,7 +72,7 @@ export async function launch({ port = 9335, extraArgs = [], firstLaunch = false,
     if (!again && (method !== "Page.navigate" || !/^http/.test(params.url))) return r;
     const t0 = Date.now(), look = (e) => ask("Runtime.evaluate", { expression: e, returnByValue: true }).then((x) => x.result?.result?.value).catch(() => null);
     while (Date.now() - t0 < 20000) {
-      const s = await look(`window.__before || document.readyState === "loading" ? "" : !document.getElementById("root") ? "other" : document.querySelector("main") ? "app" : ""`);
+      const s = await look(`window.__before || document.readyState === "loading" ? "" : !document.getElementById("root") ? "other" : !document.querySelector(".mv-splash") ? "app" : ""`);
       if (s) return r;
       await sleep(50);
     }
