@@ -2,6 +2,14 @@
 
 ## [Unreleased] — master build (started 2026-12-06)
 
+### 2027-01-01, updates from inside the app (2.2.0)
+
+- **Settings → Updates**: look for a newer version, read what changed, fetch it; it is put in place at the next start. Only after a press of the button
+  (or a daily look, if you switch that on). The package is checked by SHA-256, file by file. Your library, settings, key and models are not touched.
+- The program files from before are kept. A new version that does not start is taken back by the launcher; "Go back" does the same when you ask. An update that was interrupted is undone at the next start.
+- Without internet: `.venv\Scripts\python -m backend.updater --from-file <ZIP>`. `docs/UPDATING.md` has all ways, and how a new version is published.
+- A command window opened before Node.js was installed no longer says that Node.js is missing. The app says its real version (it said 1.0.0).
+
 ### 2027-01-01, the same app checked on other computers (2.1.1)
 
 - OCR, page with Japanese or Chinese and a bubble in Latin letters: two lines of that bubble were joined without a space ("WAIT FORME"). Press "Re-run OCR" on a book for its old pages.

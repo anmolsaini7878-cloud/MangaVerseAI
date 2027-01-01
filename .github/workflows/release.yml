@@ -1,0 +1,37 @@
+# A tag such as v2.2.0 becomes a release: the package the app can fetch (Settings -> Updates), its checksums and
+# this version's part of the changelog. Only for a commit that is on main and whose automatic checks were green.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Make and publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: "1"
+        run: |
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main; if ($LASTEXITCODE) { throw "This commit is not on main" }
+          $state = gh run list --repo $env:GITHUB_REPOSITORY --workflow ci.yml --commit $env:GITHUB_SHA --json conclusion --jq ".[0].conclusion"
+          if ($state -ne "success") { throw "The checks of this commit are not green ($state). Wait for them, then run this again." }
+          python -m pip install -q -r backend/requirements.txt -r backend/requirements-dev.txt; if ($LASTEXITCODE) { throw "pip" }
+          python -m unittest tests.test_updater; if ($LASTEXITCODE) { throw "the update tests failed" }
+          python tools/make_release.py out; if ($LASTEXITCODE) { throw "no package" }
+          $v = (Get-Content out\update.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, but APP_VERSION is $v" }
+          gh release create $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --verify-tag --title "MangaVerse AI $v" --notes-file out\notes.md "out\MangaVerseAI-$v.zip" out\update.json
+          if ($LASTEXITCODE) { throw "The release could not be made" }

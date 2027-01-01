@@ -10,6 +10,7 @@ import { getHistory, type HistoryEntry } from "../services/v2Api";
 import { loadLastPlace, loadLastSession, placePath, placeToOffer, resumeTarget, type LastPlace } from "../lib/lastSession";
 import { getBook, listBooks } from "../services/booksApi";
 import { listMagicSessions } from "../services/magicApi";
+import { UpdateHint } from "../components/UpdatesPanel";
 import { useToast } from "../components/ui/Toast";
 
 export interface DashboardProps {
@@ -84,6 +85,8 @@ export function Dashboard({ backendOnline, onImport }: DashboardProps) {
           Backend is offline. You can still open previously loaded manga in the reader, but import and OCR require the backend.
         </div>
       )}
+
+      <UpdateHint />
 
       {offered ? (
         // A book or Magic chapter read more recently than any manga.

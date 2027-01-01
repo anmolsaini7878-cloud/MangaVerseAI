@@ -17,6 +17,7 @@ import { ONBOARDING_EVENT } from "../components/OnboardingWizard";
 import { APP_LANGUAGES, isAppLanguage, LANGUAGE_INFO } from "../lib/languages";
 import { useLanguage } from "../contexts/LanguageContext";
 import { PartsPanel } from "../components/PartsPanel";
+import { UpdatesPanel } from "../components/UpdatesPanel";
 import { installedLine, settingsOcrOptions, settingsOcrValue } from "../lib/ocrLanguages";
 import DevicesPanel from "../components/DevicesPanel";
 import BackupPanel from "../components/BackupPanel";
@@ -1174,6 +1175,10 @@ export function SettingsPage() {
         >
           Refresh
         </button>
+      </Section>
+
+      <Section title="Updates" description="The app asks GitHub for a newer version only when you press the button, or once a day if you allow it.">
+        <UpdatesPanel />
       </Section>
 
       {/* 8. About */}

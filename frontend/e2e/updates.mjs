@@ -1,0 +1,32 @@
+// Settings -> Updates with real clicks (run by tests/check_update.py against an installed app):
+// look, read what changed, fetch, "ready"; the line on Home; a phone-sized window.
+import { writeFileSync } from "node:fs";
+import { launch, sleep } from "./cdp.mjs";
+const [web, version, shots] = process.argv.slice(2);
+const b = await launch({ port: 9398 });
+let fails = 0;
+const ok = (name, cond, info = "") => { if (!cond) fails++; console.log((cond ? "PASS " : "FAIL ") + name + (cond ? "" : ` ${info}`)); };
+const until = async (fn, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await fn()) return true; } catch { /* page changes */ } await sleep(100); } return false; };
+const text = (id) => b.evaluate(`document.querySelector('[data-testid="${id}"]')?.innerText ?? ""`);
+const click = (id) => b.evaluate(`(() => { const e = document.querySelector('[data-testid="${id}"]'); if (!e || e.disabled) return false; e.scrollIntoView({ block: "center" }); e.click(); return true; })()`);
+const shot = async (n) => { if (shots) writeFileSync(`${shots}/${n}.png`, Buffer.from((await b.send("Page.captureScreenshot", {})).result.data, "base64")); };
+await fetch(`${web}/api/onboarding`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ skipped: true }) });
+await b.send("Page.navigate", { url: `${web}/` });
+await until(async () => (await b.evaluate("document.querySelector('main')?.innerText ?? ''")).length > 40); await sleep(500);
+ok("Home says nothing before anybody looked", (await text("update-hint")) === "", await text("update-hint"));
+await b.send("Page.navigate", { url: `${web}/settings` });
+ok("Settings shows the installed version", await until(async () => /^\d+\.\d+\.\d+$/.test(await text("update-version"))));
+ok("no newer version is claimed before looking", !(await text("update-newer")) && !/newest/.test(await text("updates-panel")));
+ok("Look for updates", await click("update-check"));
+ok(`version ${version} is shown with its changes`, await until(async () => (await text("update-newer")).includes(`Version ${version} is available`)), await text("updates-panel"));
+await sleep(300); await shot("updates-found");
+ok("Get it", await click("update-fetch"));
+ok("it says that it is ready and how to go on", await until(async () => /is fetched and checked[^]*START_MANGAVERSE/.test(await text("update-ready")), 60000), await text("updates-panel"));
+await b.evaluate(`document.querySelector('[data-testid="updates-panel"]').scrollIntoView({ block: "center" })`); await sleep(200); await shot("updates-ready");
+await b.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 740, deviceScaleFactor: 1, mobile: true }); await sleep(600);
+ok("360 px: nothing is wider than the window", await b.evaluate("document.documentElement.scrollWidth <= innerWidth"));
+await b.evaluate(`document.querySelector('[data-testid="updates-panel"]').scrollIntoView({ block: "center" })`); await sleep(200); await shot("updates-phone");
+await b.send("Page.navigate", { url: `${web}/` });
+ok("Home says that it is ready", await until(async () => (await text("update-hint")).includes(`Version ${version} is ready`)), await text("update-hint"));
+await shot("updates-home");
+b.close(); process.exit(fails ? 1 : 0);

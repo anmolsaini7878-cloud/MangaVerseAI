@@ -21,7 +21,7 @@ from test_magic_paste import png
 
 ORIGIN = {"Origin": "http://localhost:5173"}
 # Would download something, or measure for minutes: covered by their own tests with stand-ins.
-NEVER = {"/api/parts/install", "/api/tts/mithi/install", "/api/tts/mithi/benchmark", "/api/tts/mithi/warmup", "/api/tts/mithi/preview", "/api/tts/mithi/synthesize"}
+NEVER = {"/api/updates/{what}", "/api/parts/install", "/api/tts/mithi/install", "/api/tts/mithi/benchmark", "/api/tts/mithi/warmup", "/api/tts/mithi/preview", "/api/tts/mithi/synthesize"}
 WRONG = (None, {}, [], "text", 7, {"page": "x", "pages": ["x", None], "items": [{"page_start": "x", "page_end": {}}], "index": "x", "text": 5, "name": 9,
          "lang": 3, "target_lang": 3, "region": "x", "kind": 4, "seconds": "x", "value": {}, "key": 1, "model": 5, "manga_id": 6, "start_page": "x",
          "style": 5, "map": 3, "characters": "x", "events": [1, None, "x"], "order": "x", "client_ts": "x", "blocks": 3, "message": 1},

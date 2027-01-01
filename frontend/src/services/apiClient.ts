@@ -396,6 +396,21 @@ export async function cancelParts(): Promise<PartsJob> {
   return asJson(await request("/api/parts/cancel", { method: "POST" }));
 }
 
+/** Newer versions of the app (backend/updater.py). */
+export interface UpdateStatus {
+  version: string; clone: boolean; daily: boolean; looked_at: number | null; look_error: string | null;
+  newer: { version: string; notes: string; page: string; size: number | null; backup_advised: boolean | null; installable: boolean; why_not: string } | null;
+  ready: string | null; can_go_back_to: string | null; going_back: boolean; copies: string;
+  last: { what: string; from?: string; to?: string; why?: string } | null;
+  job: { state: "idle" | "running" | "done" | "error" | "stopped"; bytes_done: number; bytes_total: number; error: string | null };
+}
+export async function getUpdates(): Promise<UpdateStatus> {
+  return asJson(await request("/api/updates"));
+}
+export async function doUpdate(what: "check" | "fetch" | "cancel" | "back" | "daily-on" | "daily-off"): Promise<UpdateStatus> {
+  return asJson(await request(`/api/updates/${what}`, { method: "POST" }));
+}
+
 /** The book's source language (see backend/book_language.py). */
 export async function getBookLanguage(mangaId: string): Promise<import("../lib/bookLanguage").BookLanguageState> {
   return asJson(await request(`/api/library/${encodeURIComponent(mangaId)}/language`));

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["RUN_MANGAVERSE.ps1", "START_MANGAVERSE.cmd", "backend/parts.py", "backend/get_ocr_models.py", "backend/mithi_service.py", "backend/ocr_service.py", "backend/line_groups.py", "backend/requirements*.txt", "frontend/package-lock.json", "tests/check_*.py", "tests/e2e_run_all.py", "frontend/e2e/**", ".github/**"]
+    paths: ["RUN_MANGAVERSE.ps1", "START_MANGAVERSE.cmd", "backend/parts.py", "backend/updater.py", "tools/make_release.py", "backend/get_ocr_models.py", "backend/mithi_service.py", "backend/ocr_service.py", "backend/line_groups.py", "backend/requirements*.txt", "frontend/package-lock.json", "tests/check_*.py", "tests/e2e_run_all.py", "frontend/e2e/**", ".github/**"]
 permissions:
   contents: read
 env:
@@ -46,6 +46,7 @@ jobs:
           if (Select-String -Path second.log -Pattern "Installing|OCR language|Comic line reader:" -Quiet) { throw "The second start installed something again" }
           .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173 --again mine.json; Assert-Ok "after the restart"
           Stop-App $p
+      # This window does not know Node.js, which was installed by another one: the launcher has to find it.
       - name: The double-click file itself
         shell: cmd
         run: |
@@ -68,10 +69,10 @@ jobs:
         shell: powershell
         run: |
           Copy-Item .github\start_app.ps1, tests\check_clean_install.py $env:RUNNER_TEMP
+          . "$env:RUNNER_TEMP\start_app.ps1"
           git checkout -q 1ff7007f068132aec661ad49ccbcd0c07d1d0967; Assert-Ok "2.0.0"
           python -m venv .venv; .\.venv\Scripts\python.exe -m pip install -q -r backend\requirements.txt; Assert-Ok "pip"
           Push-Location frontend; npm ci; Pop-Location; Assert-Ok "npm"
-          . "$env:RUNNER_TEMP\start_app.ps1"
           $p = Start-App "old.log" @()
           (Invoke-WebRequest http://127.0.0.1:5173/api/health -UseBasicParsing).Content
           .\.venv\Scripts\python.exe "$env:RUNNER_TEMP\check_clean_install.py" http://127.0.0.1:5173 --save "$env:RUNNER_TEMP\mine.json"; Assert-Ok "saving"
@@ -82,6 +83,19 @@ jobs:
           (Invoke-WebRequest http://127.0.0.1:5173/api/health -UseBasicParsing).Content
           .\.venv\Scripts\python.exe tests\check_clean_install.py http://127.0.0.1:5173 --again "$env:RUNNER_TEMP\mine.json"; Assert-Ok "after the update"
           Stop-App $p
+
+  # Settings -> Updates: a newer release, one that cannot start, and back. A server on this computer stands in for GitHub.
+  update-from-the-app:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - run: python -u tests/check_update.py "$env:RUNNER_TEMP\upd"
 
   # A speech recogniser writes down what the offline voice says.
   voice-heard:
@@ -103,7 +117,9 @@ jobs:
           python tests\check_voice_heard.py http://127.0.0.1:5173; Assert-Ok "listening"
           Stop-App $p
 
-  # Every screen in a real Chrome with the real OCR and the real voice. Google is a stand-in on this computer: no key, no quota.
+  # Real Chrome, real OCR, real offline voice. Google is a stand-in on this computer: no key, no quota.
+  # Not here, because these computers have no sound device (Windows' own voices fail: "synthesis-failed") or make speech slower than it
+  # is heard: narration, story, welcome, aistory, AI_MIDDLE, LONG_PAGE, OWN_TEXT, VOICE_STORE. Run those on a computer with sound (docs/RELEASE_CHECKLIST.md).
   browser:
     runs-on: windows-latest
     timeout-minutes: 75
@@ -111,12 +127,12 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - "only=narration,reader,story,app_shell,settings,welcome,viewports,books,paste,magic"
+          - "only=reader,app_shell,settings,viewports,books,paste,magic"
           - "only=extension,extension_magic,extension_compat,usage,studio,classify,ocr_languages,book_names,accessibility,universal,hindi10,wire,every_action"
-          - "AISTORY,STOP,FLOW,SWITCHES,BOOKS_FLOW,FOUR"
-          - "SLOW,LONG_PAGE,ZERO_SKIP,OWN_TEXT,EARLY_TEXT,TEXT_TOOLS,BOOK_FORMATS,BOOK_VIEW"
-          - "AI_MIDDLE,PLACE,MAGIC_PLAY,PICTURES,MAGIC_TIMEOUTS"
-          - "FOLLOW,VOICE_STORE"
+          - "STOP,FLOW,SWITCHES,BOOKS_FLOW,FOUR"
+          - "SLOW,ZERO_SKIP,EARLY_TEXT,TEXT_TOOLS,BOOK_FORMATS,BOOK_VIEW"
+          - "PLACE,MAGIC_PLAY,PICTURES,MAGIC_TIMEOUTS"
+          - "FOLLOW"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

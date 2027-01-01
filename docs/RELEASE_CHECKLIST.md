@@ -18,7 +18,7 @@ Tests with a stand-in for Google prove the app's own behaviour, not that Google 
 - [ ] Start with `START_MANGAVERSE.cmd` under an account that never used the app: the library is empty and no key is set.
 - [ ] Import a file of your own making, close, start again: it is still there.
 - [ ] Nothing was written into the program folder (`git status` is clean).
-- [ ] Update from the version before, as in `docs/UPDATING.md`: books, places and settings are still there.
+- [ ] Update from the version before, as in `docs/UPDATING.md`: books, places and settings are still there. From inside the app, with a broken version and back: `python tests\check_update.py <empty folder>`.
 
 ## 3. Privacy
 - [ ] `git status --ignored` and `git diff --cached --stat`: every file is known. Stage by name, never with `git add .`.
@@ -33,7 +33,7 @@ Tests with a stand-in for Google prove the app's own behaviour, not that Google 
 
 ## 5. Publishing
 - [ ] `APP_VERSION` and `MANGAVERSEAI_CHANGELOG.md` say the same version.
-- [ ] Steps in `docs/UPDATING.md`, "For the maintainer".
+- [ ] Steps in `docs/UPDATING.md`, "For the maintainer": the tag makes the release.
 
 ## Never tested so far
 - A real phone on the same Wi-Fi (only simulated phone sizes and the pairing itself).

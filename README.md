@@ -43,6 +43,7 @@ public-domain works. The app does not remove DRM and does not bypass logins or p
 - **Books** — EPUB, PDF, DOCX, DOC, ODT, RTF, TXT, HTML, Markdown, FB2, MOBI and AZW3 without copy protection, in their own layout (a PDF with its real pages), with contents, search, page or scroll view and typography. Files with DRM and Kindle KFX are not supported.
 - **Notes and meanings** — select words in Books, Story or Magic Copy-Paste (or an area of a page in the Reader) to highlight them, write a note, or ask what they mean there (one Gemini request on your click, saved afterwards; it says when it is not certain).
 - **Complete backup** — the whole library in one ZIP for a new computer or Windows installation, checked before a restore, with undo. Never contains API keys. See `docs/PRIVACY_AND_NETWORK.md`.
+- **Updates** — Settings → Updates shows what a newer version changes, fetches it after your click, checks it, and puts it in place at the next start; a version that does not start is taken back by itself. Your library is not touched.
 - **Settings & privacy** — sections for reading, OCR, narration, voices, AI provider, privacy, devices, API usage, extension, backup, storage and diagnostics. Local-first; nothing uploaded externally without explicit consent; API keys never appear in the frontend or logs.
 
 ---
@@ -354,7 +355,7 @@ Some tests read real chapters that are not part of the public source; without th
 are reported as skipped. The browser suites need Chrome: `.\.venv\Scripts\python.exe tests\e2e_run_all.py`.
 
 **On other computers than its author's:** GitHub runs the app on new, empty Windows machines whenever the installation changes (workflow "clean install"): first start without
-Python, Node.js and Tesseract; every OCR language; an update from 2.0.0 with a person's data; a speech recogniser that writes down what the offline voice says; and the
+Python, Node.js and Tesseract; every OCR language; an update from 2.0.0 with a person's data; an update from inside the app, a broken version that is taken back; a speech recogniser that writes down what the offline voice says; and the
 browser suites. Google is a stand-in there, because no key is used.
 
 - Python imports (no PyMuPDF), pypdf extraction on a real PDF, metadata, page
@@ -404,7 +405,7 @@ browser suites. Google is a stand-in there, because no key is used.
   have separate libraries too (`library`, `library-2`). `MANGAVERSE_DATA_DIR` and `MANGAVERSE_UPLOAD_DIR` choose another place.
 - To remove everything: delete the program folder **and** `%LOCALAPPDATA%\MangaVerseAI`. To keep your books, delete only the program folder.
 - What leaves the computer, when, and how to switch it off: `docs/PRIVACY_AND_NETWORK.md`.
-- To update without losing anything: `docs/UPDATING.md`. The app does not update itself and does not look for updates.
+- To update without losing anything: `docs/UPDATING.md`. Settings → Updates looks for a new version when you press the button, and takes the old one back if the new one does not start.
 
 ---
 

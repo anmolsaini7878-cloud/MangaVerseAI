@@ -16,6 +16,9 @@ import re
 import sys
 import unicodedata
 import urllib.request
+import wave
+
+import numpy as np
 
 LEAST = {"en": 0.90, "hi": 0.80}
 LINES = {
@@ -32,6 +35,15 @@ def plain(s: str) -> str:
     return re.sub(r"[\s\W_]+", "", s) if s.isascii() else re.sub(r"[\s।,.?!\"'-]+", "", s)
 
 
+def samples(wav: bytes) -> np.ndarray:
+    """The sound as the recogniser wants it: one channel, 16,000 numbers a second."""
+    with wave.open(io.BytesIO(wav)) as w:
+        assert w.getsampwidth() == 2
+        x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()).mean(axis=1) / 32768
+        rate = w.getframerate()
+    return np.interp(np.arange(0, len(x) / rate, 1 / 16000), np.arange(len(x)) / rate, x).astype(np.float32)
+
+
 def main(web: str) -> int:
     from faster_whisper import WhisperModel
 
@@ -46,7 +58,7 @@ def main(web: str) -> int:
                     made = json.loads(x.read())
                 with urllib.request.urlopen(web + made["audio_url"], timeout=60) as x:  # noqa: S310
                     sound = x.read()
-                heard = " ".join(p.text.strip() for p in ear.transcribe(io.BytesIO(sound), language=lang, beam_size=5)[0])
+                heard = " ".join(p.text.strip() for p in ear.transcribe(samples(sound), language=lang, beam_size=5)[0])
                 right = difflib.SequenceMatcher(None, plain(text), plain(heard), autojunk=False).ratio()
                 good = right >= LEAST[lang]
                 bad += not good

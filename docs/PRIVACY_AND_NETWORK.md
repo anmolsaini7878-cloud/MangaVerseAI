@@ -5,7 +5,7 @@ connection, and by tests that cut the network off (`tests/test_request_guard.py`
 `frontend/e2e/text_tools.mjs`).
 
 MangaVerse AI has no server of its own, no account, no telemetry, no analytics,
-no crash reports and no update check.
+no crash reports. It looks for a newer version only when you ask it to.
 
 ## Every connection the program can make
 
@@ -15,6 +15,7 @@ no crash reports and no update check.
 | Backend → Google Gemini | `generativelanguage.googleapis.com` | only with your own key, for AI narration, translation, questions, "Meaning" | text; page pictures only after you allowed it in Settings → Privacy | yes: no key, or Gemini off |
 | Backend → xAI (Grok) | `api.x.ai` | only if you add a Grok key and switch it on (off by default) | what you ask it | yes, off by default |
 | App → GitHub | `raw.githubusercontent.com` | only after your yes in the launcher or the button in Settings: OCR language data | the download request, nothing of yours | yes |
+| App → GitHub | `api.github.com`, `github.com` | only when you press "Look for updates" or "Get version …", or once a day if you switched that on (off by default) | the request; no name, no version, no library | yes |
 | App → Hugging Face | `huggingface.co` | the same way: comic line reader, Mithi voice | the download request, nothing of yours | yes |
 | Installation → Python, npm | `pypi.org`, `registry.npmjs.org` | first start, after an update, and for the Mithi voice | the download request | no (voice: yes) |
 | Launcher → winget | Microsoft's package source and the publisher of the program | only after your yes: Python, Node.js, Tesseract, Visual C++ Redistributable | the download request (Microsoft's own terms) | yes, install them by hand |

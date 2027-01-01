@@ -72,7 +72,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import __version__
+from .config import APP_VERSION as __version__
 from . import full_backup as _full_backup
 
 # A restored backup is put in place here, before any service reads its data.
@@ -747,6 +747,31 @@ def parts_cancel() -> dict[str, Any]:
     from . import parts
 
     return parts.cancel()
+
+
+@app.get("/api/updates")
+def updates_status() -> dict[str, Any]:
+    """This version, and what is known of newer ones. Asks GitHub only for a person who switched on the daily look."""
+    from . import updater
+
+    updater.look_if_daily()
+    return updater.status()
+
+
+@app.post("/api/updates/{what}")
+def updates_do(what: str) -> dict[str, Any]:
+    """check, fetch, cancel, back, daily-on or daily-off (backend/updater.py). The launcher puts a fetched version in place."""
+    from . import updater
+
+    do = {"check": updater.check, "fetch": updater.start_fetch, "cancel": updater.cancel, "back": updater.ask_back,
+          "daily-on": lambda: updater.set_daily(True), "daily-off": lambda: updater.set_daily(False)}
+    if what not in do:
+        raise HTTPException(status_code=404, detail="Unknown action")
+    try:
+        do[what]()
+    except updater.UpdateError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    return updater.status()
 
 
 @app.get("/api/ocr/max-pages", include_in_schema=True)

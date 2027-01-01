@@ -55,7 +55,7 @@ try {
     const came = await until(async () => { const s = await state(i); return s.shown && s.said === String(i + 1); }, 2500);
     await sleep(500); // ... and it stays
     const s = await state(i);
-    if (!came || !s.shown || s.said !== String(i + 1)) lost.push({ n, change: name, wait, want: i + 1, came, ...s });
+    if (!came || !s.shown || s.said !== String(i + 1)) lost.push({ n, change: name, wait, want: i + 1, came, ...s, comes_back: await until(async () => (await state(i)).shown, 3000) });
   }
   ok(`the chosen paragraph stays on the page (${ROUNDS} changes)`, lost.length === 0, lost.slice(0, 6));
 

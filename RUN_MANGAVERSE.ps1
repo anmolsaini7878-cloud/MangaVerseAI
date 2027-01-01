@@ -44,6 +44,7 @@ $ProgressPreference = "SilentlyContinue"
 $BackendProc  = $null
 $FrontendProc = $null
 $OriginalLocation = $null
+$BoundParameters = $PSBoundParameters
 
 function Write-Info($msg)  { Write-Host "[MangaVerse] $msg" -ForegroundColor Cyan }
 function Write-Ok($msg)    { Write-Host "[MangaVerse] $msg" -ForegroundColor Green }
@@ -107,6 +108,25 @@ function Stop-Tree($proc, $name) {
     try { $proc.WaitForExit(5000) | Out-Null } catch { }
 }
 
+# After the program files changed the launcher itself may be another one: it starts anew.
+function Restart-Launcher {
+    $again = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $PSCommandPath)
+    foreach ($k in $BoundParameters.Keys) {
+        $v = $BoundParameters[$k]
+        if ($v -is [switch]) { if ($v) { $again += "-$k" } } else { $again += @("-$k", "$v") }
+    }
+    & (Get-Process -Id $PID).Path @again
+    exit $LASTEXITCODE
+}
+
+# A version that was just put in place and does not start is taken back (backend/updater.py).
+# In any other case this does nothing and the message above it stands.
+function Undo-FailedUpdate {
+    if (-not (Test-Path -LiteralPath $VenvPython)) { return }
+    & $VenvPython -m backend.updater --failed | Out-Host
+    if ($LASTEXITCODE -eq 10) { Restart-Launcher }
+}
+
 function Cleanup {
     Stop-Tree $FrontendProc "frontend"
     Stop-Tree $BackendProc  "backend"
@@ -154,6 +174,16 @@ if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot "backend\main.py"))) {
     exit 1
 }
 
+# A version fetched in Settings -> Updates is put in place now, while the app does not run.
+if ((Test-Path -LiteralPath $VenvPython) -and (Test-PortFree $BackendPort)) {
+    & $VenvPython -m backend.updater --before-start | Out-Host
+    if ($LASTEXITCODE -eq 10) { Restart-Launcher }
+}
+
+# A window opened before Node.js was installed does not know it yet.
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    $env:Path = (@($env:Path) + @([Environment]::GetEnvironmentVariable("Path", "Machine"), [Environment]::GetEnvironmentVariable("Path", "User")) | Where-Object { $_ }) -join ";"
+}
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { [void](Install-Program "OpenJS.NodeJS.22" "Node.js 22" "https://nodejs.org") }
 foreach ($tool in @("node", "npm")) {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Write-Err "$tool was not found. Install Node.js 22 or newer from https://nodejs.org, then start again."; exit 1 }
@@ -207,6 +237,7 @@ if (-not $importOk) {
         Write-Err "The Python package '$($Matches[1])' is missing. Run this line once, then start again:"
         Write-Err "  & `"$VenvPython`" -m pip install -r `"$ProjectRoot\backend\requirements.txt`""
     }
+    Undo-FailedUpdate
     exit 1
 }
 Write-Ok "Backend import OK (from $ProjectRoot)"
@@ -238,8 +269,8 @@ if (-not $npmThere -or (-not $SkipInstall -and -not (Test-Stamp $npmStamp $npmHa
     if ($SkipInstall) { Write-Err "frontend\node_modules missing and -SkipInstall set."; exit 1 }
     Write-Info "Installing frontend dependencies (npm ci)..."
     Push-Location $FrontendDir
-    try { & npm ci; $npmOk = ($LASTEXITCODE -eq 0) } finally { Pop-Location }
-    if (-not $npmOk) { Write-Err "The frontend parts could not be installed (see above). Check the internet connection and start again."; exit 1 }
+    try { & npm ci --prefer-offline; $npmOk = ($LASTEXITCODE -eq 0) } finally { Pop-Location }
+    if (-not $npmOk) { Write-Err "The frontend parts could not be installed (see above). Check the internet connection and start again."; Undo-FailedUpdate; exit 1 }
     Set-Content -LiteralPath $npmStamp -Value $npmHash -Encoding ASCII
 }
 
@@ -352,8 +383,11 @@ try {
     Write-Err "Backend log: $backendOut / $backendErr"
     Write-Err "Frontend log: $frontendOut / $frontendErr"
     Cleanup
+    Undo-FailedUpdate
     exit 1
 }
+
+& $VenvPython -m backend.updater --started | Out-Host   # (a version on trial: it runs, so it stays)
 
 # ---------------- open browser ----------------
 if (-not $NoBrowser) {

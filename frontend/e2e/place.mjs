@@ -131,7 +131,7 @@ try {
     ok(`${key} ${v}: still there`, (await inView(n)) || (await inView(n + 1)), { want: n, top: await top() });
   }
   await b.evaluate(`document.activeElement?.blur?.()`);
-  for (const c of ["+", "+", "+", "-", "-", "-"]) { await b.evaluate(`window.dispatchEvent(new KeyboardEvent("keydown", { key: "${c}" }))`); await sleep(300); ok(`letters ${c}: still there`, (await inView(n)) || (await inView(n + 1)), await top()); }
+  for (const c of ["+", "+", "+", "-", "-", "-"]) { await b.evaluate(`window.dispatchEvent(new KeyboardEvent("keydown", { key: "${c}" }))`); await sleep(300); ok(`letters ${c}: still there`, await until(async () => (await inView(n)) || (await inView(n + 1)), 3000), await top()); } // (a slow computer needs longer than 300 ms for new letters)
   for (const [w, h] of [[900, 700], [1600, 900], [1280, 860]]) { await size(w, h); await sleep(700); ok(`window ${w}×${h}: still there`, (await inView(n)) || (await inView(n + 1)), await top()); }
   ok("and the saved place is the same", JSON.stringify((await bookPlace()).view) === JSON.stringify(p.view), { was: p.view, is: (await bookPlace()).view });
   await b.evaluate("window.__said = []"); await click("book-play"); l = await readTo(n + 3); await click("book-stop");

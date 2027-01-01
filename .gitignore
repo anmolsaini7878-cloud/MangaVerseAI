@@ -65,4 +65,5 @@ coverage/
 # A library can only get here by hand; it must never be committed
 library/
 library-*/
+updates/
 installation.json

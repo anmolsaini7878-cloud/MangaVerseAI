@@ -193,6 +193,14 @@ NEEDS_VOICE = {"narration", "hindi10", "aistory", "english_nav_fail", "english_n
 SKIPPED: dict[str, str] = {}
 
 
+def warm(web: str) -> None:
+    """Every page opened once, so that no check measures how fast a development server translates its source."""
+    r = subprocess.run(["node", "e2e/warm.mjs", web], cwd=str(FRONTEND), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    if r.returncode:
+        raise RuntimeError(f"warm-up failed: {r.stdout[-500:]} {r.stderr[-1500:]}")
+    print("  " + r.stdout.strip(), flush=True)
+
+
 def node_suite(name: str, args: list[str], timeout: int = 600) -> tuple[bool, str]:
     why = "the offline voice (Mithi) is not installed" if name in NEEDS_VOICE and os.environ.get("E2E_NO_MITHI") else ""
     if name == "ocr_languages" and not Path(args[-1]).is_file():
@@ -245,6 +253,7 @@ def run_aistory_suite(tmp: Path, logs: Path, procs: list) -> bool:
     procs.append(vite)
     wait_ok(f"{web}/", "vite (ai)", vite)
     wait_ok(f"{web}/api/health", "vite (ai) /api proxy", vite)
+    warm(web)
     pages = [(f"KAEL PAGE {i}", "THE STORY GOES ON") for i in range(1, 7)]
     book = import_file("e2e_ai_story.cbz", "application/zip", build_cbz(pages), api=api)
     for pg in range(1, 7):
@@ -387,6 +396,7 @@ def run_wire_suite(tmp: Path, logs: Path, procs: list, suite: str = "wire") -> b
                              "--strictPort", "--bypass-lock"], cwd=str(FRONTEND), env=env, stdout=open(logs / "wire-vite.log", "wb"), stderr=subprocess.STDOUT)
     procs.append(vite)
     wait_ok(f"{web}/api/health", "vite (wire)", vite)
+    warm(web)
     book = import_file("e2e_wire.cbz", "application/zip", build_cbz([(f"WIRE PAGE {i}", "COME WITH ME") for i in range(1, 7)]), api=api)
     return node_suite(suite, [f"e2e/{suite}.mjs", web, api, book, os.environ.get("MV_E2E_WIRE_PORT", "9341"),
                                os.environ.get("MV_WIRE_PART", "")], timeout=700)[0]  # MV_WIRE_PART: one part of the suite alone
@@ -666,6 +676,7 @@ def main() -> int:
         procs.append(vite)
         wait_ok(f"{WEB}/", "vite", vite)
         wait_ok(f"{WEB}/api/health", "vite /api proxy", vite)
+        warm(WEB)
 
         reader_cbz = build_cbz([(f"HELLO KAEL {i}", "WE LEAVE AT DAWN") for i in range(1, 7)])
         (tmp / "e2e_reader.cbz").write_bytes(reader_cbz)
